@@ -315,6 +315,22 @@ h2.sec,h2.h2i,.chead h1,.admin h1{letter-spacing:-.005em}
 thead{background:var(--background-paper)}
 .toast{border-left-color:var(--primary)}
 .blk.devoir{border-left-color:var(--gold)}
+
+/* ===== WhatsApp, messagerie, devoirs multi-formats ===== */
+.btn.wa{background:#25D366;border-color:#25D366;color:#073B1A;box-shadow:0 3px 10px rgba(37,211,102,.3)}
+.btn.wa:hover{filter:brightness(.95)}
+.btn.wa svg{color:#073B1A}
+.blk.wa{border-left:4px solid #25D366}.blk.wa .bt svg{color:#128C7E}
+.tag.wa{background:rgba(37,211,102,.16);color:#0B6B3A}.dark .tag.wa{color:#6EE7A0}
+.blk audio{width:100%;margin-top:10px}
+.blk video{width:100%;border-radius:10px;margin-top:10px;background:#000}
+.nbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--ochre);color:#fff;font-size:11px;font-weight:700;margin-left:4px}
+.nbadge[hidden]{display:none}
+.msg{display:block}.msg.new{border-left:4px solid var(--ochre)}
+.msg .mb{white-space:pre-wrap;margin-top:10px;font-size:14px;line-height:1.7;word-break:break-word}
+.composer h4{display:flex;align-items:center;gap:8px}.composer h4 svg{color:var(--primary)}
+.tabs>.tablist{max-width:100%;overflow-x:auto}.tabs .tabbtn{white-space:nowrap}
+.warnbox{border:1px dashed var(--ochre);background:color-mix(in srgb,var(--ochre) 8%,var(--card));border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -344,7 +360,9 @@ var DB_KEY='makandal_db_v1', SES_KEY='makandal_session_v1', THEME_KEY='makandal-
 var BUCKET='course-files';
 var YEARS=['Première année','Deuxième année','Troisième année','Quatrième année','Cours optionnels','Séminaires','Stage terrain — 3ᵉ et 4ᵉ année'];
 var ROLE_LABELS={admin:'Administrateur',enseignant:'Enseignant',etudiant:'Étudiant'};
-var KINDS=[['texte','Texte'],['lien','Lien'],['fichier','Document (PDF, Word, PowerPoint…)'],['image','Image'],['video','Vidéo (YouTube…)'],['devoir','Devoir / formulaire (Google Forms…)'],['live','Cours en direct (visioconférence)']];
+var KINDS=[['texte','Texte'],['lien','Lien'],['fichier','Document (PDF, Word, PowerPoint…)'],['image','Image'],['video','Vidéo (YouTube…)'],['devoir','Devoir (consignes, document, vidéo, audio, formulaire…)'],['live','Cours en direct (visioconférence)'],['whatsapp','Rencontre WhatsApp (discussion ou appel)']];
+var DEVOIR_FMT=[['consignes','Consignes écrites seulement'],['fichier','Document (PDF, Word, PowerPoint…)'],['image','Image'],['audio','Audio (fichier)'],['video','Vidéo (lien YouTube…)'],['videofichier','Vidéo (fichier)'],['formulaire','Formulaire en ligne (Google Forms…)'],['lien','Lien externe']];
+var WA_TYPES=[['chat','Discussion de groupe (chat)'],['audio','Appel audio'],['video','Appel vidéo']];
 var MODE_LABELS={asynchrone:'Asynchrone',synchrone:'Synchrone (en direct)',hybride:'Hybride'};
 var DATA=JSON.parse(document.getElementById('seed').textContent);
 var CLOUD=!!(SUPABASE_URL&&SUPABASE_ANON_KEY);
@@ -386,6 +404,9 @@ var P={
  form:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
  ext:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
  video:'<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+ wa:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/>',
+ phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+ mail:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
  cal:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
 };
 function ic(n,c){return '<svg class="i '+(c||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>'}
@@ -422,6 +443,83 @@ function toLocalInput(iso){if(!iso)return '';var d=new Date(iso);if(isNaN(d.getT
 function fromLocalInput(v){if(!v)return null;var d=new Date(v);return isNaN(d.getTime())?null:d.toISOString()}
 function jitsiUrl(code){return 'https://meet.jit.si/Makandal-'+String(code).replace(/[^A-Za-z0-9]/g,'')+'-'+Math.random().toString(36).slice(2,8)}
 function isJitsi(u){return /^https:\/\/meet\.jit\.si\//i.test(u||'')}
+/* ===== helpers WhatsApp / messagerie / devoirs ===== */
+function waUrl(u){u=safeUrl(u);return /^https:\/\/(chat\.whatsapp\.com|call\.whatsapp\.com|wa\.me|api\.whatsapp\.com|www\.whatsapp\.com|whatsapp\.com)\//i.test(u)?u:''}
+function waShare(t){return 'https://wa.me/?text='+encodeURIComponent(t)}
+function waLabel(t){var f=WA_TYPES.find(function(x){return x[0]===t});return f?f[1].replace(/ \(.*\)$/,''):'Discussion de groupe'}
+function waLinkFor(b){return waUrl(b.url)||waUrl((getCourse(b.course_code)||{}).whatsapp_url)}
+function waBtn(u,label,cls){return '<a class="btn wa '+(cls||'sm')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('wa')+' '+label+'</a>'}
+function waQuick(base){var u=waUrl(base.whatsapp_url);return u?'<div class="row" style="margin-top:14px">'+waBtn(u,'Groupe WhatsApp du cours')+'</div>':''}
+function dueText(d){if(!d)return '';return /^\d{4}-\d\d-\d\dT/.test(d)?fmtDate(d):d}
+function fmtShort(l){return String(l).replace(/ \(.*\)$/,'')}
+function dlgNeeds(d){var k=d.kind,f=d.fmt;return {
+  url:k==='lien'||k==='video'||k==='live'||k==='whatsapp'||(k==='devoir'&&(f==='video'||f==='formulaire'||f==='lien')),
+  file:k==='fichier'||k==='image'||(k==='devoir'&&(f==='fichier'||f==='image'||f==='audio'||f==='videofichier'))}}
+function fileAccept(d){var k=d.kind==='devoir'?d.fmt:d.kind;return {image:'image/*',fichier:'.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.txt,.csv,.zip',audio:'audio/*,.mp3,.m4a,.wav,.ogg,.aac',videofichier:'video/*,.mp4,.webm,.mov'}[k]||''}
+function defaultFmt(d){if(d.kind==='devoir'&&!d.fmt)d.fmt='consignes';if(d.kind==='whatsapp'&&!d.fmt)d.fmt='chat'}
+function seenKey(){return 'makandal_msgseen_'+(state.user?state.user.id:'')}
+function msgSeen(){try{return parseInt(localStorage.getItem(seenKey()),10)||0}catch(e){return 0}}
+function markSeen(){try{localStorage.setItem(seenKey(),String(Date.now()))}catch(e){}}
+function isNewMsg(m){return !!state.user&&m.sender_id!==state.user.id&&new Date(m.created_at).getTime()>msgSeen()}
+function unreadCount(){return (state.msgs||[]).filter(isNewMsg).length}
+function updateBadge(){var b=document.getElementById('nb-msg');if(!b)return;var n=unreadCount();b.textContent=n>9?'9+':String(n);b.hidden=!n}
+async function refreshMsgs(){if(!state.user)return;try{state.msgs=await S.messages()}catch(e){state.msgs=[]}updateBadge()}
+function destOptions(user){var o=[];if(user.role==='admin')o.push(['all','Tous les étudiants (tous les cours)']);
+  allCourses().filter(function(c){return canEdit(user,c.code)}).forEach(function(c){o.push(['c:'+c.code,c.code+' — '+c.title])});return o}
+function composerHTML(user,fixed){
+  if(!(user.role==='admin'||user.role==='enseignant'))return '';
+  ui.msgDrafts=ui.msgDrafts||{};var key=fixed||'_';var dr=ui.msgDrafts[key]=ui.msgDrafts[key]||{};var opts=destOptions(user);
+  if(!fixed&&!opts.length)return '<div class="warnbox">Aucun cours ne vous est encore assigné : vous ne pouvez pas envoyer de messages pour le moment.</div>';
+  var dest=dr.dest||(opts[0]||[])[0];
+  return '<div class="card box20 composer"><h4 style="font-weight:600">'+ic('mail')+' Nouveau message</h4><div class="stack mt3">'+
+   (fixed?'<p class="hint">Destinataires : les étudiants inscrits à ce cours.</p>':'<div class="field"><label class="lbl">Destinataires</label><select class="select" data-m="dest" data-mk="'+esc(key)+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(dest===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>')+
+   '<div class="field"><label class="lbl">Objet</label><input class="input" data-m="subject" data-mk="'+esc(key)+'" value="'+esc(dr.subject||'')+'" placeholder="ex. Changement d’horaire de la séance 4"></div>'+
+   '<div class="field"><label class="lbl">Message</label><textarea class="textarea" rows="5" data-m="body" data-mk="'+esc(key)+'" placeholder="Écrivez votre message aux étudiants…">'+esc(dr.body||'')+'</textarea></div>'+
+   '<div><button class="btn" data-act="msg-send"'+(fixed?' data-fixed="'+esc(fixed)+'"':'')+'>'+ic('send')+' Envoyer</button></div></div></div>'}
+function msgTarget(m){if(m.scope==='all')return 'Tous les étudiants';var c=getCourse(m.course_code);return c?c.title:m.course_code}
+function msgListHTML(list,user,filter){
+  var l=(list||[]).filter(function(m){if(!filter||filter==='tous')return true;if(filter==='all')return m.scope==='all';return m.scope==='course'&&('c:'+m.course_code)===filter});
+  if(!l.length)return '<p class="sm muted">Aucun message pour le moment.</p>';
+  return l.map(function(m){var tgt=msgTarget(m);var isNew=isNewMsg(m);var can=user.role==='admin'||m.sender_id===user.id;
+    var share=waShare('*'+(m.subject||'Message')+'*\n'+m.body+'\n— '+m.sender_name+' · '+tgt+' (Makandal)');
+    return '<div class="box msg'+(isNew?' new':'')+'"><div class="sp" style="align-items:flex-start"><div><div style="font-weight:600">'+esc(m.subject||'(sans objet)')+(isNew?' <span class="tag soon">Nouveau</span>':'')+'</div>'+
+     '<div class="hint">'+esc(m.sender_name)+' · '+esc(ROLE_LABELS[m.sender_role]||m.sender_role)+' · '+esc(fmtDate(m.created_at))+'</div><div style="margin-top:6px"><span class="tag">'+esc(tgt)+'</span></div></div>'+
+     (can?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="msg-del" data-id="'+esc(m.id)+'" aria-label="Supprimer">'+ic('trash')+'</button>':'')+'</div>'+
+     '<div class="mb">'+esc(m.body)+'</div>'+(can?'<div class="row mt3"><a class="btn outline sm" href="'+esc(share)+'" target="_blank" rel="noopener noreferrer">'+ic('wa')+' Partager sur WhatsApp</a></div>':'')+'</div>'}).join('')}
+function msgPreviewHTML(list,user){
+  if(!list||!list.length)return '';var n=unreadCount();
+  return '<h2 class="h2i">'+ic('mail','s6')+' Messages récents'+(n?' <span class="tag soon">'+n+' nouveau'+(n>1?'x':'')+'</span>':'')+'</h2><div class="stack mt4">'+list.slice(0,3).map(function(m){
+    var sn=String(m.body||'').replace(/\s+/g,' ');if(sn.length>150)sn=sn.slice(0,150)+'…';
+    return '<div class="box msg'+(isNewMsg(m)?' new':'')+'"><div style="font-weight:600">'+esc(m.subject||'(sans objet)')+'</div><div class="hint">'+esc(m.sender_name)+' · '+esc(msgTarget(m))+' · '+esc(fmtDate(m.created_at))+'</div><p class="sm muted" style="margin-top:6px">'+esc(sn)+'</p></div>'}).join('')+
+   '</div><div class="mt3"><a class="btn outline sm" href="#/messages">Voir tous les messages '+ic('right')+'</a></div>'}
+function viewMessages(user,ctx){
+  var list=ctx.msgs||[];var f=ui.msgFilter||'tous';
+  var courses=allCourses().filter(function(c){return enrolled(user,c.code)});
+  var intro=user.role==='admin'?"Envoyez une annonce à tous les étudiants ou à un cours précis.":user.role==='enseignant'?"Écrivez aux étudiants de vos cours.":"Annonces de l'administration et de vos enseignants.";
+  var h='<div class="wrap6 py8"><a class="back" href="#/tableau-de-bord">'+ic('left')+' Mon espace</a><h1 class="serif" style="font-size:30px;font-weight:600;margin:12px 0 4px">Messages</h1><p class="muted sm">'+intro+'</p>';
+  if(ctx.msgErr)h+='<div class="warnbox mt4">'+esc(ctx.msgErr)+'</div>';
+  if(user.role!=='etudiant')h+='<div class="mt6">'+composerHTML(user,'')+'</div>';
+  h+='<div class="toolbar"><h2 class="h2i" style="margin-top:0">'+ic('mail','s6')+' Boîte de réception ('+list.length+')</h2><select class="select" id="msg-filter" style="width:260px" aria-label="Filtrer">'+
+   '<option value="tous">Tous les messages</option><option value="all"'+(f==='all'?' selected':'')+'>Annonces générales</option>'+courses.map(function(c){return '<option value="c:'+esc(c.code)+'"'+(f==='c:'+c.code?' selected':'')+'>'+esc(c.code)+' — '+esc(c.title)+'</option>'}).join('')+'</select></div>'+
+   '<div class="stack mt4" id="msg-list">'+msgListHTML(list,user,f)+'</div></div>';
+  return h}
+function msgsPane(base,user,ctx,edit){
+  var list=ctx.cmsgs||[];
+  return '<div class="pane" data-pane="msgs"'+(ui.tab==='msgs'?'':' hidden')+'><div class="stack6">'+(ctx.cmsgErr?'<div class="warnbox">'+esc(ctx.cmsgErr)+'</div>':'')+(edit?composerHTML(user,base.code):'')+
+   '<div class="stack"><h4 class="sec-title">Messages du cours ('+list.length+')</h4>'+msgListHTML(list,user,'tous')+'</div></div></div>'}
+function waPane(base,user,ctx,edit){
+  var all=(ctx.blocks||[]).filter(function(b){return b.kind==='whatsapp'}).sort(function(a,b){return new Date(a.starts_at)-new Date(b.starts_at)});
+  var up=all.filter(function(b){return liveState(b)!=='past'}),past=all.filter(function(b){return liveState(b)==='past'}).reverse();
+  var gu=waUrl(base.whatsapp_url);var first=((base.seances||[])[0]||{}).num||'01';
+  var h='<div class="pane" data-pane="wa"'+(ui.tab==='wa'?'':' hidden')+'><div class="stack6">'+
+   '<div class="blk wa" style="padding:18px"><div class="bt">'+ic('wa')+'Groupe WhatsApp du cours</div>'+
+   (gu?'<div class="bb">Discutez avec votre enseignant et la classe. Le lien ouvre WhatsApp (application ou WhatsApp Web).</div><div class="row" style="margin-top:10px">'+waBtn(gu,'Rejoindre le groupe')+'</div>'
+     :'<div class="bb">'+(edit?"Aucun groupe n'est encore relié. Dans WhatsApp, créez un groupe, copiez son lien d'invitation (Infos du groupe › Inviter via un lien), puis collez-le dans « Modifier la structure » de ce cours.":"Aucun groupe WhatsApp n'a encore été relié à ce cours.")+'</div>')+'</div>';
+  if(edit)h+='<div><button class="btn wa" data-act="blk-new" data-num="'+esc(first)+'" data-kind="whatsapp">'+ic('plus')+' Planifier une rencontre WhatsApp</button><p class="hint" style="margin-top:8px">Discussion de groupe, appel audio ou appel vidéo. Pour un appel : dans WhatsApp, ouvrez l\'onglet Appels › Créer un lien d\'appel, puis collez ce lien dans la rencontre. Les étudiants la rejoignent d\'un clic à l\'heure prévue.</p></div>';
+  h+='<div class="stack"><h4 class="sec-title">À venir ('+up.length+')</h4>'+up.map(function(b){return blockHTML(b,null,edit)}).join('')+(up.length?'':'<p class="sm muted">Aucune rencontre WhatsApp planifiée pour le moment.</p>')+'</div>';
+  if(past.length)h+='<div class="stack"><h4 class="sec-title">Terminées ('+past.length+')</h4>'+past.map(function(b){return blockHTML(b,null,edit)}).join('')+'</div>';
+  return h+'</div></div>'}
+
 function icsLink(b){var s=new Date(b.starts_at);if(isNaN(s.getTime()))return '';var e=new Date(s.getTime()+(b.duration_min||60)*60000);
   var f=function(d){return d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')};var x=function(t){return String(t).replace(/([,;\\])/g,'\\$1').replace(/\n/g,' ')};
   var txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Makandal//FR','BEGIN:VEVENT','UID:'+b.id+'@makandal','DTSTAMP:'+f(new Date()),'DTSTART:'+f(s),'DTEND:'+f(e),'SUMMARY:'+x(b.title||'Cours en direct'),'DESCRIPTION:'+x(safeUrl(b.url)||''),'END:VEVENT','END:VCALENDAR'].join('\r\n');
@@ -445,15 +543,16 @@ function roomHTML(base){var u=safeUrl(base.room_url);if(!u)return '';
    '<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Rejoindre</a>'+
    (isJitsi(u)?'<button class="btn outline sm" data-act="form-toggle" data-live="1" data-label="Rejoindre dans la page" data-src="'+esc(u)+'">Rejoindre dans la page</button>':'')+'</div><div class="formbox"></div></div>'}
 function liveListHTML(list){if(!list||!list.length)return '';
-  return '<h2 class="h2i">'+ic('video','s6')+' Prochains cours en direct</h2><div class="stack mt4">'+list.map(function(b){var c=getCourse(b.course_code);var st=liveState(b);var u=safeUrl(b.url);
-   return '<div class="box"><div class="sp" style="flex-wrap:wrap"><div><a href="#/cours/'+encodeURIComponent(b.course_code)+'" style="font-weight:600">'+esc(b.title||'Cours en direct')+'</a><div class="hint">'+esc(c?c.title:b.course_code)+' · séance '+esc(b.seance_num)+'</div><div class="hint">'+ic('cal','s35')+' '+esc(fmtDate(b.starts_at))+' · '+(b.duration_min||60)+' min</div></div>'+
-   '<div class="row" style="align-items:center"><span class="tag '+st+'">'+({soon:'À venir',now:'Salle ouverte',past:'Terminé',none:''}[st])+'</span>'+(u?'<a class="btn'+(st==='now'?'':' outline')+' sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Rejoindre</a>':'')+'</div></div></div>'}).join('')+'</div>'}
+  return '<h2 class="h2i">'+ic('video','s6')+' Prochaines rencontres en direct</h2><div class="stack mt4">'+list.map(function(b){var c=getCourse(b.course_code);var st=liveState(b);var wa=b.kind==='whatsapp';var u=wa?waLinkFor(b):safeUrl(b.url);
+   return '<div class="box"><div class="sp" style="flex-wrap:wrap"><div><a href="#/cours/'+encodeURIComponent(b.course_code)+'" style="font-weight:600">'+esc(b.title||'Cours en direct')+'</a>'+(wa?' <span class="tag wa">WhatsApp · '+esc(waLabel(b.fmt))+'</span>':'')+'<div class="hint">'+esc(c?c.title:b.course_code)+' · séance '+esc(b.seance_num)+'</div><div class="hint">'+ic('cal','s35')+' '+esc(fmtDate(b.starts_at))+' · '+(b.duration_min||60)+' min</div></div>'+
+   '<div class="row" style="align-items:center"><span class="tag '+st+'">'+({soon:'À venir',now:'Salle ouverte',past:'Terminé',none:''}[st])+'</span>'+(u?'<a class="btn'+(wa?' wa':(st==='now'?'':' outline'))+' sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Rejoindre</a>':'')+'</div></div></div>'}).join('')+'</div>'}
 function editExtra(c){
   var opt=function(list,cur){return list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')};
   return '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><select class="select" data-bind="year" aria-label="Année">'+opt(YEARS,c.year)+'</select><select class="select" data-bind="axis" aria-label="Axe">'+opt(DATA.axes||[],c.axis)+'</select>'+
    '<select class="select" data-bind="mode" aria-label="Modalité">'+['asynchrone','synchrone','hybride'].map(function(m){return '<option value="'+m+'"'+((c.mode||'asynchrone')===m?' selected':'')+'>'+MODE_LABELS[m]+'</option>'}).join('')+'</select></div>'+
    '<input class="input" data-bind="room_url" placeholder="Lien de la salle de classe virtuelle permanente (Zoom, Meet, Teams, Jitsi…)" value="'+esc(c.room_url||'')+'">'+
-   '<input class="input" data-bind="room_note" placeholder="Note pour la salle (code d\'accès, consignes…)" value="'+esc(c.room_note||'')+'">'}
+   '<input class="input" data-bind="room_note" placeholder="Note pour la salle (code d\'accès, consignes…)" value="'+esc(c.room_note||'')+'">'+
+   '<input class="input" data-bind="whatsapp_url" placeholder="Lien d\'invitation du groupe WhatsApp du cours (https://chat.whatsapp.com/…)" value="'+esc(c.whatsapp_url||'')+'">'}
 function livePane(base,user,ctx,edit){
   var all=(ctx.blocks||[]).filter(function(b){return b.kind==='live'}).sort(function(a,b){return new Date(a.starts_at)-new Date(b.starts_at)});
   var up=all.filter(function(b){return liveState(b)!=='past'}),past=all.filter(function(b){return liveState(b)==='past'}).reverse();
@@ -471,7 +570,7 @@ function loadDB(){
   var db=null;try{db=raw?JSON.parse(raw):null}catch(e){db=null}
   if(!db&&mem)db=mem;
   if(!db)db={users:[],edits:{},progress:{},forum:[],subs:[],blocks:[],settings:null,custom:{}};
-  db.blocks=db.blocks||[];db.custom=db.custom||{};
+  db.blocks=db.blocks||[];db.custom=db.custom||{};db.msgs=db.msgs||[];
   if(!db.users.some(function(u){return u.email===ADMIN_SEED.email.toLowerCase()})){
     db.users.unshift({id:uid(),email:ADMIN_SEED.email.toLowerCase(),name:ADMIN_SEED.name,role:'admin',course_codes:[],pw:hashPw(ADMIN_SEED.password),created_at:new Date().toISOString()});
     saveDB(db);
@@ -509,11 +608,11 @@ var Local=(function(){
     customCourses:async function(){return clone(D().custom||{})},
     saveCustomCourse:async function(code,data){D().custom=D().custom||{};D().custom[code]=data;saveDB(D())},
     deleteCustomCourse:async function(code){delete D().custom[code];delete D().edits[code];D().blocks=D().blocks.filter(function(b){return b.course_code!==code});saveDB(D())},
-    upcomingLive:async function(codes){var now=Date.now();return sortBlocks(D().blocks.filter(function(b){return b.kind==='live'&&b.starts_at&&(!codes||codes.indexOf(b.course_code)>=0)&&(new Date(b.starts_at).getTime()+(b.duration_min||60)*60000>=now)}))
+    upcomingLive:async function(codes){var now=Date.now();return sortBlocks(D().blocks.filter(function(b){return (b.kind==='live'||b.kind==='whatsapp')&&b.starts_at&&(!codes||codes.indexOf(b.course_code)>=0)&&(new Date(b.starts_at).getTime()+(b.duration_min||60)*60000>=now)}))
       .sort(function(a,b){return new Date(a.starts_at)-new Date(b.starts_at)}).slice(0,8).map(function(b){var c=Object.assign({},b);delete c.file_data;return c})},
     blocks:async function(code){return sortBlocks(D().blocks.filter(function(b){return b.course_code===code})).map(function(b){var c=Object.assign({},b);delete c.file_data;return c})},
     saveBlock:async function(b,file){
-      var row={course_code:b.course_code,seance_num:b.seance_num,kind:b.kind,title:b.title,body:b.body,url:b.url,due:b.due,position:b.position,starts_at:b.starts_at||null,duration_min:b.duration_min||null,replay_url:b.replay_url||''};
+      var row={course_code:b.course_code,seance_num:b.seance_num,kind:b.kind,title:b.title,body:b.body,url:b.url,due:b.due,position:b.position,starts_at:b.starts_at||null,duration_min:b.duration_min||null,replay_url:b.replay_url||'',fmt:b.fmt||null};
       var ex=b.id?D().blocks.find(function(x){return x.id===b.id}):null;
       if(file){row.file_data=await readDataUrl(file);row.file_name=file.name;row.file_path='local'}
       if(ex)Object.assign(ex,row);else{row.id=uid();row.created_at=new Date().toISOString();D().blocks.push(row)}
@@ -528,7 +627,15 @@ var Local=(function(){
     subs:async function(code){var u=cur();var ed=u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(code)>=0);
       return D().subs.filter(function(s){return s.code===code&&(ed||s.user_id===u.id)}).sort(function(a,b){return a.created_at<b.created_at?1:-1})},
     addSub:async function(code,text){var u=cur();D().subs.push({id:uid(),code:code,user_id:u.id,student_name:u.name,text:text,grade:null,feedback:'',created_at:new Date().toISOString()});saveDB(D())},
-    grade:async function(id,grade,fb){var s=D().subs.find(function(x){return x.id===id});if(!s)throw new Error('Soumission introuvable');s.grade=grade;s.feedback=fb;saveDB(D())}
+    grade:async function(id,grade,fb){var s=D().subs.find(function(x){return x.id===id});if(!s)throw new Error('Soumission introuvable');s.grade=grade;s.feedback=fb;saveDB(D())},
+    messages:async function(code){var u=cur();return D().msgs.filter(function(m){
+        if(code)return m.scope==='course'&&m.course_code===code&&(u.role==='admin'||(u.course_codes||[]).indexOf(code)>=0);
+        return m.scope==='all'||u.role==='admin'||(u.course_codes||[]).indexOf(m.course_code)>=0}).slice().sort(function(a,b){return a.created_at<b.created_at?1:-1})},
+    addMessage:async function(m){var u=cur();
+      if(m.scope==='all'&&u.role!=='admin')throw new Error("Seul l'administrateur peut écrire à tous les étudiants.");
+      if(m.scope==='course'&&!(u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(m.course_code)>=0)))throw new Error("Vous ne pouvez écrire qu'aux étudiants de vos cours.");
+      D().msgs.push({id:uid(),scope:m.scope,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_id:u.id,sender_name:u.name||u.email,sender_role:u.role,created_at:new Date().toISOString()});saveDB(D())},
+    deleteMessage:async function(id){var u=cur();var m=D().msgs.find(function(x){return x.id===id});if(!m)return;if(u.role!=='admin'&&m.sender_id!==u.id)throw new Error('Accès refusé');D().msgs=D().msgs.filter(function(x){return x.id!==id});saveDB(D())}
   }})();
 
 /* ================= Couche données : Supabase (mode en ligne) ================= */
@@ -570,17 +677,19 @@ var Cloud=(function(){
       var paths=bl.map(function(b){return b.file_path}).filter(Boolean);if(paths.length)await C().storage.from(BUCKET).remove(paths);
       await q(C().from('blocks').delete().eq('course_code',code));await q(C().from('course_edits').delete().eq('code',code));await q(C().from('custom_courses').delete().eq('code',code))},
     upcomingLive:async function(codes){var since=new Date(Date.now()-6*3600000).toISOString();
-      var rows=await q(C().from('blocks').select('*').eq('kind','live').gte('starts_at',since).order('starts_at',{ascending:true}));var now=Date.now();
+      var rows=await q(C().from('blocks').select('*').in('kind',['live','whatsapp']).gte('starts_at',since).order('starts_at',{ascending:true}));var now=Date.now();
       return rows.filter(function(b){return (!codes||codes.indexOf(b.course_code)>=0)&&(new Date(b.starts_at).getTime()+(b.duration_min||60)*60000>=now)}).slice(0,8)},
     blocks:async function(code){return sortBlocks(await q(C().from('blocks').select('*').eq('course_code',code)))},
     saveBlock:async function(b,file){
       var row={course_code:b.course_code,seance_num:b.seance_num,kind:b.kind,title:b.title,body:b.body,url:b.url,due:b.due,position:b.position,starts_at:b.starts_at||null,duration_min:b.duration_min||null,replay_url:b.replay_url||''};
+      if(b.fmt)row.fmt=b.fmt;
       var oldPath=b.file_path||null;
       if(file){var path=b.course_code+'/'+uid()+'-'+safeName(file.name);
         var up=await C().storage.from(BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
         if(up.error)throw new Error("Échec de l'envoi du fichier : "+up.error.message);
         row.file_path=path;row.file_name=file.name}
-      if(b.id)await q(C().from('blocks').update(row).eq('id',b.id));else await q(C().from('blocks').insert(row));
+      try{if(b.id)await q(C().from('blocks').update(row).eq('id',b.id));else await q(C().from('blocks').insert(row))}
+      catch(e){throw new Error(/fmt|schema cache/i.test(e.message)?'Colonne manquante dans Supabase : exécutez le fichier supabase_messagerie.sql (SQL Editor), puis réessayez.':e.message)}
       if(file&&oldPath&&b.id)await C().storage.from(BUCKET).remove([oldPath])},
     deleteBlock:async function(b){await q(C().from('blocks').delete().eq('id',b.id));if(b.file_path)await C().storage.from(BUCKET).remove([b.file_path])},
     fileUrls:async function(blocks){var m={};var withF=blocks.filter(function(b){return b.file_path});if(!withF.length)return m;
@@ -595,7 +704,14 @@ var Cloud=(function(){
     addForum:async function(code,text){var me=state.user;await q(C().from('forum_posts').insert({course_code:code,author_name:me.name,role:me.role,text:text}))},
     subs:async function(code){return await q(C().from('submissions').select('*').eq('course_code',code).order('created_at',{ascending:false}))},
     addSub:async function(code,text){var me=state.user;await q(C().from('submissions').insert({course_code:code,student_name:me.name,text:text}))},
-    grade:async function(id,grade,fb){await q(C().from('submissions').update({grade:grade,feedback:fb}).eq('id',id))}
+    grade:async function(id,grade,fb){await q(C().from('submissions').update({grade:grade,feedback:fb}).eq('id',id))},
+    messages:async function(code){
+      try{var qq=C().from('messages').select('*').order('created_at',{ascending:false}).limit(100);if(code)qq=qq.eq('scope','course').eq('course_code',code);return await q(qq)}
+      catch(e){throw new Error(/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
+    addMessage:async function(m){var me=state.user;
+      try{await q(C().from('messages').insert({scope:m.scope,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_name:me.name||me.email,sender_role:me.role}))}
+      catch(e){throw new Error(/row-level security/i.test(e.message)?"Vous n'avez pas le droit d'envoyer ce message à ces destinataires.":/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
+    deleteMessage:async function(id){await q(C().from('messages').delete().eq('id',id))}
   }})();
 
 var S=CLOUD&&CLOUD_LIB_OK?Cloud:Local;
@@ -615,6 +731,7 @@ function route(){var h=(location.hash||'#/').replace(/^#/,'')||'/';var p=h.split
   if(p==='/login')return{name:'login'};
   if(p==='/tableau-de-bord')return{name:'dash'};
   if(p==='/admin')return{name:'admin'};
+  if(p==='/messages')return{name:'messages'};
   var m=p.match(/^\/cours\/(.+)$/);if(m)return{name:'course',code:decodeURIComponent(m[1])};
   return{name:'redirect',to:'#/'}}
 function go(h){if(location.hash===h)render();else location.hash=h}
@@ -629,6 +746,7 @@ function navbar(user){
   if(user){
     if(user.role==='admin')h+='<a class="btn outline sm hide-sm-flex" href="#/admin">'+ic('shield')+' Admin</a>';
     h+='<a class="btn outline sm" href="#/tableau-de-bord">'+ic('dash')+' <span class="hide-sm">Mon espace</span></a>'+
+      '<a class="btn outline sm" href="#/messages" aria-label="Messages">'+ic('mail')+' <span class="hide-sm">Messages</span><span class="nbadge" id="nb-msg" hidden>0</span></a>'+
       '<div class="whoami"><b>'+esc(user.name||user.email)+'</b><span>'+ROLE_LABELS[user.role]+'</span></div>'+
       '<button class="iconbtn danger" data-act="logout" aria-label="Déconnexion">'+ic('logout')+'</button>';
   }else h+='<a class="btn sm" href="#/login">Connexion</a>';
@@ -698,7 +816,7 @@ function viewDash(user,ctx){
   var msg={admin:"Vous avez accès à l'ensemble du programme et à la gestion des utilisateurs.",enseignant:'Voici les cours qui vous sont assignés. Vous pouvez en modifier le contenu.',etudiant:'Voici vos cours inscrits. Suivez votre progression et rendez vos devoirs.'}[user.role];
   return '<div class="wrap py10"><div class="banner"><span class="eyebrow">'+ROLE_LABELS[user.role]+'</span><h1>Bonjour, '+esc(user.name||user.email)+'</h1><p>'+esc(msg)+'</p>'+
    (user.role==='admin'?'<a class="go" href="#/admin">'+ic('shield')+" Console d'administration "+ic('right')+'</a>':'')+'</div>'+
-   liveListHTML((ctx||{}).live)+'<h2 class="h2i">'+ic('book','s6')+' '+(user.role==='admin'?'Tous les cours':'Mes cours')+' ('+my.length+')</h2>'+
+   msgPreviewHTML((ctx||{}).msgs,user)+liveListHTML((ctx||{}).live)+'<h2 class="h2i">'+ic('book','s6')+' '+(user.role==='admin'?'Tous les cours':'Mes cours')+' ('+my.length+')</h2>'+
    (my.length===0?'<div class="empty" style="margin-top:24px;padding:40px">'+ic('grad','s10')+'<p>Aucun cours ne vous est encore assigné. Contactez l\'administrateur.</p></div>'
     :'<div class="grid g3 mt6">'+my.map(function(c){return courseCard(c,false,user)}).join('')+'</div>')+'</div>'}
 
@@ -731,8 +849,23 @@ function blockHTML(b,url,edit){
       (rp?'<a class="btn outline sm" href="'+esc(rp)+'" target="_blank" rel="noopener noreferrer">'+ic('play')+" Revoir l'enregistrement</a>":'')+
       (b.starts_at&&ls!=='past'?icsLink(b):'')+'</div><div class="formbox"></div></div>';break;
    case 'devoir':
-    h='<div class="blk devoir">'+ctl+'<div class="bt">'+ic('form')+esc(b.title||'Devoir')+' <span class="tag">Devoir</span></div>'+(b.due?'<div class="hint" style="margin-top:4px">Échéance : '+esc(b.due)+'</div>':'')+(b.body?'<div class="bb">'+esc(b.body)+'</div>':'')+
-      (u?'<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le formulaire</a><button class="btn outline sm" data-act="form-toggle" data-src="'+esc(formEmbed(u))+'">Afficher dans la page</button></div><div class="formbox"></div>':'')+'</div>';break;
+    var fm=b.fmt||(u?'formulaire':'consignes');var fl=(DEVOIR_FMT.find(function(x){return x[0]===fm})||['','Devoir'])[1];var att='';
+    if(fm==='formulaire'&&u)att='<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le formulaire</a><button class="btn outline sm" data-act="form-toggle" data-src="'+esc(formEmbed(u))+'">Afficher dans la page</button></div><div class="formbox"></div>';
+    else if(fm==='lien'&&u)att='<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le lien</a></div>';
+    else if(fm==='video'){var em2=ytEmbed(b.url);att=em2?'<iframe class="vid" src="'+esc(em2)+'" title="'+esc(b.title||'Vidéo')+'" allowfullscreen loading="lazy"></iframe>':(u?'<div style="margin-top:6px"><a class="lnk" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(u)+'</a></div>':'')}
+    else if(fm==='fichier'){var t2=fileTag(b.file_name);att=url?'<div style="margin-top:8px"><span class="tag '+t2[1]+'">'+esc(t2[0])+'</span> <a class="btn outline sm" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(b.file_name||'devoir')+'">'+ic('ext')+' Ouvrir / télécharger'+(b.file_name?' — '+esc(b.file_name):'')+'</a></div>':'<p class="hint" style="margin-top:6px">Fichier indisponible.</p>'}
+    else if(fm==='image')att=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img class="pic" loading="lazy" src="'+esc(url)+'" alt="'+esc(b.title||'Image')+'"></a>':'<p class="hint">Image indisponible.</p>';
+    else if(fm==='audio')att=url?'<audio controls preload="none" src="'+esc(url)+'"></audio>':'<p class="hint">Audio indisponible.</p>';
+    else if(fm==='videofichier')att=url?'<video class="vid" controls preload="metadata" src="'+esc(url)+'"></video>':'<p class="hint">Vidéo indisponible.</p>';
+    h='<div class="blk devoir">'+ctl+'<div class="bt">'+ic('form')+esc(b.title||'Devoir')+' <span class="tag">Devoir</span>'+(fm!=='consignes'?' <span class="tag">'+esc(fmtShort(fl))+'</span>':'')+'</div>'+(b.due?'<div class="hint" style="margin-top:4px">Échéance : '+esc(dueText(b.due))+'</div>':'')+(b.body?'<div class="bb">'+esc(b.body)+'</div>':'')+att+'</div>';break;
+   case 'whatsapp':
+    var wls=liveState(b),wlab={soon:'À venir',now:'En cours',past:'Terminé',none:'Non planifié'}[wls];var wl2=waLinkFor(b);var wt=b.fmt||'chat';
+    var shareTxt='Rencontre WhatsApp — '+(b.title||'')+(b.starts_at?'\n'+fmtDate(b.starts_at)+' · '+(b.duration_min||60)+' min':'')+(wl2?'\n'+wl2:'');
+    h='<div class="blk wa">'+ctl+'<div class="bt">'+ic(wt==='chat'?'wa':wt==='audio'?'phone':'video')+esc(b.title||'Rencontre WhatsApp')+' <span class="tag wa">'+esc(waLabel(wt))+'</span> <span class="tag '+wls+'">'+wlab+'</span></div>'+
+      (b.starts_at?'<div class="hint" style="margin-top:4px">'+ic('cal','s35')+' '+esc(fmtDate(b.starts_at))+' · '+(b.duration_min||60)+' min</div>':'')+(b.body?'<div class="bb">'+esc(b.body)+'</div>':'')+
+      '<div class="row" style="margin-top:10px">'+(wls!=='past'&&wl2?waBtn(wl2,wt==='chat'?'Ouvrir la discussion':wt==='audio'?"Rejoindre l'appel audio":"Rejoindre l'appel vidéo"):'')+
+      (wls!=='past'&&edit?'<a class="btn outline sm" href="'+esc(waShare(shareTxt))+'" target="_blank" rel="noopener noreferrer">'+ic('send')+' Annoncer sur WhatsApp</a>':'')+
+      (b.starts_at&&wls!=='past'?icsLink(b):'')+'</div></div>';break;
   }
   return h}
 
@@ -761,12 +894,12 @@ function viewCourse(user,code,ctx){
      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><input class="input" data-bind="prof" placeholder="Enseignant" value="'+esc(course.prof)+'"><input class="input" data-bind="credits" placeholder="Crédits" value="'+esc(course.credits)+'"><input class="input" data-bind="schedule" placeholder="Horaire" value="'+esc(course.schedule)+'"></div>'+
      '<textarea class="textarea" rows="3" data-bind="desc">'+esc(course.desc)+'</textarea>'+editExtra(course)+'</div>';
   }else{
-    h+='<h1>'+esc(base.title)+'</h1><p class="desc">'+esc(base.desc)+'</p><div class="meta"><span>'+ic('grad')+' '+esc(base.prof)+'</span><span>'+ic('clock')+' '+esc(base.schedule)+'</span><span class="muted">'+esc(base.credits)+'</span>'+(base.prereq?'<span class="muted">Préalable : '+esc(base.prereq)+'</span>':'')+'</div>'+roomHTML(base);
+    h+='<h1>'+esc(base.title)+'</h1><p class="desc">'+esc(base.desc)+'</p><div class="meta"><span>'+ic('grad')+' '+esc(base.prof)+'</span><span>'+ic('clock')+' '+esc(base.schedule)+'</span><span class="muted">'+esc(base.credits)+'</span>'+(base.prereq?'<span class="muted">Préalable : '+esc(base.prereq)+'</span>':'')+'</div>'+roomHTML(base)+waQuick(base);
   }
   if(isStu&&!ui.editing&&total>0)h+='<div class="mt6"><div class="sp sm" style="margin-bottom:6px"><span style="font-weight:500">Ma progression</span><span class="muted" id="prog-label">'+pct+'% · '+completed.length+'/'+total+' séances</span></div><div class="progress"><i style="width:'+pct+'%"></i></div></div>';
   h+='</div>';
   if((base.objectifs||[]).length&&!ui.editing)h+='<div class="paper objbox"><h2>Objectifs d\'apprentissage</h2><ul>'+base.objectifs.map(function(o){return '<li>'+ic('check')+' <span>'+esc(o)+'</span></li>'}).join('')+'</ul></div>';
-  h+='<div class="tabs"><div class="tablist">'+[['seances','Séances'],['live','En direct'],['devoir','Devoir'],['forum','Forum']].map(function(t){return '<button class="tabbtn'+(ui.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="tabs"><div class="tablist">'+[['seances','Séances'],['live','En direct'],['wa','WhatsApp'],['devoir','Devoir'],['msgs','Messages'],['forum','Forum']].map(function(t){return '<button class="tabbtn'+(ui.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
   // Séances
   h+='<div class="pane" data-pane="seances"'+(ui.tab==='seances'?'':' hidden')+'>';
   if(ui.editing){
@@ -781,17 +914,20 @@ function viewCourse(user,code,ctx){
   }
   h+='</div>';
   h+=livePane(base,user,ctx,edit);
+  h+=waPane(base,user,ctx,edit);
   // Devoir
   var subs=ctx.subs||[];var d=base.devoir;
   h+='<div class="pane" data-pane="devoir"'+(ui.tab==='devoir'?'':' hidden')+'><div class="stack6">';
+  if(edit)h+='<div><button class="btn" data-act="blk-new" data-num="'+esc(((base.seances||[])[0]||{}).num||'01')+'" data-kind="devoir">'+ic('plus')+' Publier un devoir</button><p class="hint" style="margin-top:8px">Consignes écrites, document, image, audio, vidéo, formulaire en ligne ou lien : choisissez le format dans la fenêtre.</p></div>';
   if(d)h+='<div class="paper" style="padding:24px"><h3 class="serif" style="font-size:20px;font-weight:600">'+esc(d.titre)+'</h3><p class="sm muted" style="margin-top:8px;line-height:1.7">'+esc(d.desc)+'</p><div class="row xs muted" style="margin-top:12px;gap:16px">'+(d.echeance?'<span>Échéance : '+esc(d.echeance)+'</span>':'')+(d.ponderation?'<span>Pondération : '+esc(d.ponderation)+'</span>':'')+(d.format?'<span>Format : '+esc(d.format)+'</span>':'')+'</div></div>';
   var seanceDevoirs=(ctx.blocks||[]).filter(function(b){return b.kind==='devoir'});
-  if(seanceDevoirs.length)h+='<div class="stack"><h4 class="sec-title">Devoirs par séance ('+seanceDevoirs.length+')</h4>'+seanceDevoirs.map(function(b){return '<div class="mono xs muted" style="margin-bottom:-6px">Séance '+esc(b.seance_num)+'</div>'+blockHTML(b,null,false)}).join('')+'</div>';
+  if(seanceDevoirs.length)h+='<div class="stack"><h4 class="sec-title">Devoirs par séance ('+seanceDevoirs.length+')</h4>'+seanceDevoirs.map(function(b){return '<div class="mono xs muted" style="margin-bottom:-6px">Séance '+esc(b.seance_num)+'</div>'+blockHTML(b,(ctx.urls||{})[b.id],edit)}).join('')+'</div>';
   if(isStu)h+='<div class="card box20"><h4 style="font-weight:600">Soumettre mon devoir</h4><textarea id="sub-text" class="textarea mt3" rows="4" placeholder="Rédigez ou collez votre travail ici…"></textarea><button class="btn mt3" data-act="sub-send">'+ic('send')+' Soumettre</button></div>';
   h+='<div class="stack"><h4 class="sec-title">'+(edit?'Soumissions des étudiants':'Mes soumissions')+' ('+subs.length+')</h4>'+
    subs.map(function(s){return '<div class="box"><div class="sp"><span class="sm" style="font-weight:500">'+esc(s.student_name)+'</span>'+(s.grade?'<span class="grade">'+esc(s.grade)+'</span>':'<span class="xs muted">Non noté</span>')+'</div><p class="sm muted" style="margin-top:8px;white-space:pre-wrap">'+esc(s.text)+'</p>'+(s.feedback?'<p class="retour">Retour : '+esc(s.feedback)+'</p>':'')+(edit?'<button class="btn outline sm mt3" data-act="grade" data-id="'+esc(s.id)+'">Noter</button>':'')+'</div>'}).join('')+
    (subs.length===0?'<p class="sm muted">Aucune soumission pour le moment.</p>':'')+'</div></div></div>';
   // Forum
+  h+=msgsPane(base,user,ctx,edit);
   var posts=ctx.posts||[];
   h+='<div class="pane" data-pane="forum"'+(ui.tab==='forum'?'':' hidden')+'><div class="stack4"><div class="card box20"><div class="row" style="flex-wrap:nowrap"><input id="forum-input" class="input" placeholder="Posez une question ou partagez une idée…"><button class="btn" data-act="forum-post" style="flex-shrink:0">'+ic('send')+'</button></div></div><div class="stack">'+
    posts.map(function(p){return '<div class="box"><div class="row" style="align-items:center;gap:8px"><span class="avatar">'+ic('msg','s35')+'</span><span class="sm" style="font-weight:500">'+esc(p.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[p.role]||p.role)+'</span></div><p class="sm" style="margin-top:8px">'+esc(p.text)+'</p></div>'}).join('')+
@@ -884,50 +1020,70 @@ async function saveDialog(){
 
 /* ----- dialogue contenu de séance ----- */
 function openBlockDialog(code,num,block,kind){
-  ui.blockDlg=block?{id:block.id,code:code,num:block.seance_num,kind:block.kind,title:block.title||'',body:block.body||'',url:block.url||'',due:block.due||'',file:null,file_name:block.file_name||'',file_path:block.file_path||null,position:block.position,created_at:block.created_at,starts_at_local:toLocalInput(block.starts_at),duration_min:block.duration_min||60,replay_url:block.replay_url||''}
-   :{id:null,code:code,num:num,kind:kind||'texte',title:'',body:'',url:'',due:'',file:null,file_name:'',file_path:null,starts_at_local:'',duration_min:60,replay_url:''};
-  renderBlockDialog()}
+  ui.blockDlg=block?{id:block.id,code:code,num:block.seance_num,kind:block.kind,title:block.title||'',body:block.body||'',url:block.url||'',due:block.due||'',due_local:/^\d{4}-\d\d-\d\dT/.test(block.due||'')?toLocalInput(block.due):'',fmt:block.fmt||(block.kind==='devoir'?(block.url?'formulaire':'consignes'):''),file:null,file_name:block.file_name||'',file_path:block.file_path||null,position:block.position,created_at:block.created_at,starts_at_local:toLocalInput(block.starts_at),duration_min:block.duration_min||60,replay_url:block.replay_url||''}
+   :{id:null,code:code,num:num,kind:kind||'texte',title:'',body:'',url:'',due:'',due_local:'',fmt:'',file:null,file_name:'',file_path:null,starts_at_local:'',duration_min:60,replay_url:''};
+  defaultFmt(ui.blockDlg);renderBlockDialog()}
 function renderBlockDialog(){
-  var d=ui.blockDlg;if(!d)return;var k=d.kind;var editing=!!d.id;
-  var mb=Math.round(MAX_FILE/1048576*10)/10;var seances=(getCourse(d.code)||{}).seances||[];
-  var h='<div class="overlay" data-act="dlg-overlay"><div class="modal wide" role="dialog"><button class="x" data-act="dlg-close" aria-label="Fermer">×</button><h3>'+(editing?'Modifier le contenu':'Ajouter du contenu')+'</h3><div class="stack4">'+
+  var d=ui.blockDlg;if(!d)return;var k=d.kind;var editing=!!d.id;var nd=dlgNeeds(d);
+  var mb=Math.round(MAX_FILE/1048576*10)/10;var course=getCourse(d.code)||{};var seances=course.seances||[];
+  var opt=function(list,cur){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(cur===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')};
+  var lblUrl=k==='devoir'?(d.fmt==='formulaire'?'Lien du formulaire (Google Forms, Microsoft Forms…)':d.fmt==='video'?'Lien de la vidéo (YouTube…)':'Adresse du lien'):
+    k==='video'?'Lien de la vidéo (YouTube…)':k==='live'?'Lien de la salle (Zoom, Meet, Teams, Jitsi…)':
+    k==='whatsapp'?(d.fmt==='chat'?'Lien du groupe WhatsApp (vide = groupe du cours)':"Lien de l'appel WhatsApp (WhatsApp › Appels › Créer un lien d'appel)"):'Adresse du lien';
+  var h='<div class="overlay" data-act="dlg-overlay"><div class="modal wide" role="dialog"><button class="x" data-act="dlg-close" aria-label="Fermer">×</button><h3>'+(editing?'Modifier le contenu':k==='devoir'?'Publier un devoir':k==='whatsapp'?'Planifier une rencontre WhatsApp':'Ajouter du contenu')+'</h3><div class="stack4">'+
    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><div class="field"><label class="lbl">Type de contenu</label><select class="select" data-bkind'+(editing?' disabled':'')+'>'+KINDS.map(function(o){return '<option value="'+o[0]+'"'+(k===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
    '<div class="field"><label class="lbl">Séance</label><select class="select" data-b="num">'+seances.map(function(s){return '<option value="'+esc(s.num)+'"'+(d.num===s.num?' selected':'')+'>'+esc(s.num)+' — '+esc(s.titre)+'</option>'}).join('')+'</select></div></div>'+
    '<div class="field"><label class="lbl">'+(k==='texte'?'Titre (facultatif)':k==='image'?'Légende (facultatif)':'Titre')+'</label><input class="input" data-b="title" value="'+esc(d.title)+'"></div>';
   if(k==='texte')h+='<div class="field"><label class="lbl">Texte</label><textarea class="textarea" rows="7" data-b="body" placeholder="Saisissez le contenu de la séance…">'+esc(d.body)+'</textarea></div>';
-  if(k==='lien'||k==='video'||k==='devoir'||k==='live')h+='<div class="field"><label class="lbl">'+(k==='devoir'?'Lien du formulaire (Google Forms, Microsoft Forms…)':k==='video'?'Lien de la vidéo (YouTube…)':k==='live'?'Lien de la salle (Zoom, Meet, Teams, Jitsi…)':'Adresse du lien')+'</label><input class="input" data-b="url" placeholder="https://" value="'+esc(d.url)+'">'+(k==='live'?'<button type="button" class="btn outline sm" data-act="jitsi-gen" style="justify-self:start">'+ic('video')+' Générer une salle Jitsi gratuite</button>':'')+'</div>';
-  if(k==='live')h+='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"><div class="field"><label class="lbl">Date et heure de début</label><input class="input" type="datetime-local" data-b="starts_at_local" value="'+esc(d.starts_at_local)+'"></div><div class="field"><label class="lbl">Durée (minutes)</label><input class="input" type="number" min="5" step="5" data-b="duration_min" value="'+esc(d.duration_min)+'"></div></div>';
-  if(k==='fichier'||k==='image')h+='<div class="field"><label class="lbl">'+(k==='image'?'Image':'Fichier')+(editing?' (laisser vide pour conserver « '+esc(d.file_name)+' »)':'')+'</label><input class="input" style="height:auto;padding:6px" type="file" data-bfile accept="'+(k==='image'?'image/*':'.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.txt,.csv,.zip')+'"><span class="hint">'+(k==='image'?'PNG, JPG, GIF, WebP… ':'PDF, Word, PowerPoint, Excel… ')+'Taille maximale : '+mb+' Mo.'+(S.mode==='local'?' (mode démonstration)':'')+'</span></div>';
-  if(k==='lien'||k==='fichier'||k==='devoir'||k==='live')h+='<div class="field"><label class="lbl">'+(k==='devoir'?'Consignes':k==='live'?'Notes / ordre du jour (facultatif)':'Description (facultatif)')+'</label><textarea class="textarea" rows="'+(k==='devoir'?5:3)+'" data-b="body">'+esc(d.body)+'</textarea></div>';
-  if(k==='devoir')h+='<div class="field"><label class="lbl">Échéance (facultatif)</label><input class="input" data-b="due" placeholder="ex. 15 novembre 2026, 23 h 59" value="'+esc(d.due)+'"></div>';
+  if(k==='devoir')h+='<div class="field"><label class="lbl">Consignes</label><textarea class="textarea" rows="5" data-b="body" placeholder="Décrivez le travail à rendre, les critères, le format attendu…">'+esc(d.body)+'</textarea></div>'+
+    '<div class="field"><label class="lbl">Support joint au devoir</label><select class="select" data-b="fmt">'+opt(DEVOIR_FMT,d.fmt)+'</select></div>';
+  if(k==='whatsapp')h+='<div class="field"><label class="lbl">Type de rencontre</label><select class="select" data-b="fmt">'+opt(WA_TYPES,d.fmt)+'</select></div>';
+  if(nd.url)h+='<div class="field"><label class="lbl">'+lblUrl+'</label><input class="input" data-b="url" placeholder="https://" value="'+esc(d.url)+'">'+
+    (k==='live'?'<button type="button" class="btn outline sm" data-act="jitsi-gen" style="justify-self:start">'+ic('video')+' Générer une salle Jitsi gratuite</button>':'')+
+    (k==='whatsapp'&&waUrl(course.whatsapp_url)?'<button type="button" class="btn outline sm" data-act="wa-fill" style="justify-self:start">'+ic('wa')+' Utiliser le groupe WhatsApp du cours</button>':'')+'</div>';
+  if(k==='live'||k==='whatsapp')h+='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"><div class="field"><label class="lbl">Date et heure de début</label><input class="input" type="datetime-local" data-b="starts_at_local" value="'+esc(d.starts_at_local)+'"></div><div class="field"><label class="lbl">Durée (minutes)</label><input class="input" type="number" min="5" step="5" data-b="duration_min" value="'+esc(d.duration_min)+'"></div></div>';
+  if(nd.file)h+='<div class="field"><label class="lbl">'+(k==='image'||d.fmt==='image'?'Image':d.fmt==='audio'?'Fichier audio':d.fmt==='videofichier'?'Fichier vidéo':'Fichier')+(editing&&d.file_name?' (laisser vide pour conserver « '+esc(d.file_name)+' »)':'')+'</label><input class="input" style="height:auto;padding:6px" type="file" data-bfile accept="'+fileAccept(d)+'"><span class="hint">Taille maximale : '+mb+' Mo.'+(S.mode==='local'?' (mode démonstration)':'')+'</span></div>';
+  if(k==='lien'||k==='fichier'||k==='live'||k==='whatsapp')h+='<div class="field"><label class="lbl">'+(k==='live'||k==='whatsapp'?'Notes / ordre du jour (facultatif)':'Description (facultatif)')+'</label><textarea class="textarea" rows="3" data-b="body">'+esc(d.body)+'</textarea></div>';
+  if(k==='devoir')h+='<div class="field"><label class="lbl">Échéance (facultatif)</label><input class="input" type="datetime-local" data-b="due_local" value="'+esc(d.due_local)+'">'+(d.due&&!d.due_local?'<span class="hint">Échéance actuelle : '+esc(d.due)+' (choisissez une date pour la remplacer)</span>':'')+'</div>';
   if(k==='live')h+='<div class="field"><label class="lbl">Lien de l\'enregistrement (facultatif, à ajouter après le cours)</label><input class="input" data-b="replay_url" placeholder="https://" value="'+esc(d.replay_url)+'"></div>';
-  h+='</div><div class="foot"><button class="btn ghost" data-act="dlg-close">Annuler</button><button class="btn" data-act="blk-save" id="blk-save">'+(editing?'Enregistrer':'Ajouter')+'</button></div></div></div>';
+  h+='</div><div class="foot"><button class="btn ghost" data-act="dlg-close">Annuler</button><button class="btn" data-act="blk-save" id="blk-save">'+(editing?'Enregistrer':k==='devoir'?'Publier':'Ajouter')+'</button></div></div></div>';
   document.getElementById('modal-root').innerHTML=h}
 async function saveBlockDialog(){
-  var d=ui.blockDlg;var k=d.kind;var title=d.title.trim(),body=d.body.trim(),url=safeUrl(d.url);
+  var d=ui.blockDlg;var k=d.kind;var title=d.title.trim(),body=d.body.trim(),url=safeUrl(d.url);var nd=dlgNeeds(d);var course=getCourse(d.code)||{};
   if(k==='texte'&&!body)return toast('Saisissez le texte.','ko');
   if(k==='lien'&&!url)return toast('Entrez une adresse de lien valide (https://…).','ko');
   if(k==='video'&&!url)return toast('Entrez le lien de la vidéo.','ko');
-  if(k==='devoir'){if(!title)return toast('Donnez un titre au devoir.','ko');if(d.url.trim()&&!url)return toast('Lien du formulaire invalide.','ko');if(!url&&!body)return toast('Ajoutez des consignes ou un lien de formulaire.','ko')}
-  var startsAt=null;
+  if(k==='devoir'){if(!title)return toast('Donnez un titre au devoir.','ko');
+    if(d.fmt==='consignes'&&!body)return toast('Rédigez les consignes du devoir.','ko');
+    if(nd.url&&!url)return toast('Ajoutez le lien (adresse https:// valide) pour ce type de support.','ko');
+    if(!nd.url&&d.url.trim()&&false)return}
+  var startsAt=null,wl='';
   if(k==='live'){if(!title)return toast('Donnez un titre au cours en direct.','ko');if(!url)return toast('Ajoutez le lien de la salle (ou générez une salle Jitsi).','ko');
     startsAt=fromLocalInput(d.starts_at_local);if(!startsAt)return toast('Indiquez la date et l\'heure de début.','ko');
     if(d.replay_url&&d.replay_url.trim()&&!safeUrl(d.replay_url))return toast("Lien d'enregistrement invalide.",'ko')}
-  if((k==='fichier'||k==='image')&&!d.file&&!d.id)return toast('Choisissez un fichier.','ko');
+  if(k==='whatsapp'){if(!title)return toast('Donnez un titre à la rencontre.','ko');
+    startsAt=fromLocalInput(d.starts_at_local);if(!startsAt)return toast('Indiquez la date et l\'heure de début.','ko');
+    wl=waUrl(d.url);if(d.url.trim()&&!wl)return toast('Lien WhatsApp invalide : il doit commencer par https://chat.whatsapp.com/, https://call.whatsapp.com/ ou https://wa.me/.','ko');
+    if(!wl&&!(d.fmt==='chat'&&waUrl(course.whatsapp_url)))return toast(d.fmt==='chat'?"Ajoutez le lien du groupe WhatsApp (ou reliez d'abord un groupe au cours).":"Ajoutez le lien de l'appel WhatsApp (WhatsApp › Appels › Créer un lien d'appel).",'ko')}
+  if(nd.file&&!d.file&&!d.file_path)return toast('Choisissez un fichier.','ko');
   if(d.file&&d.file.size>MAX_FILE)return toast('Fichier trop volumineux (max '+Math.round(MAX_FILE/1048576*10)/10+' Mo).','ko');
-  if(k==='image'&&d.file&&d.file.type&&d.file.type.indexOf('image/')!==0)return toast("Ce fichier n'est pas une image.",'ko');
+  var want=k==='devoir'?d.fmt:k;
+  if(d.file&&want==='image'&&d.file.type&&d.file.type.indexOf('image/')!==0)return toast("Ce fichier n'est pas une image.",'ko');
+  if(d.file&&want==='audio'&&d.file.type&&d.file.type.indexOf('audio/')!==0)return toast("Ce fichier n'est pas un fichier audio.",'ko');
+  if(d.file&&want==='videofichier'&&d.file.type&&d.file.type.indexOf('video/')!==0)return toast("Ce fichier n'est pas une vidéo.",'ko');
   var siblings=(ui.ctx.blocks||[]).filter(function(b){return b.seance_num===d.num&&b.id!==d.id});
-  var pos=(d.id&&siblings.length===0&&false)?d.position:(d.id?d.position:(siblings.reduce(function(m,b){return Math.max(m,b.position||0)},0)+1));
+  var pos=d.id?d.position:(siblings.reduce(function(m,b){return Math.max(m,b.position||0)},0)+1);
+  var dueVal=k==='devoir'?(fromLocalInput(d.due_local)||(d.due||'').trim()):'';
   var btn=document.getElementById('blk-save');if(btn){btn.disabled=true;btn.textContent='Enregistrement…'}
   try{
-    await S.saveBlock({id:d.id,course_code:d.code,seance_num:d.num,kind:k,title:title,body:body,url:(k==='lien'||k==='video'||k==='devoir'||k==='live')?(url||''):'',due:k==='devoir'?(d.due||'').trim():'',position:pos,file_path:d.file_path,
-      starts_at:startsAt,duration_min:k==='live'?(parseInt(d.duration_min,10)||60):null,replay_url:k==='live'?(safeUrl(d.replay_url)||''):''},d.file);
-    toast(d.id?'Contenu mis à jour':'Contenu ajouté','ok');ui.open[d.code+'|'+d.num]=true;
+    await S.saveBlock({id:d.id,course_code:d.code,seance_num:d.num,kind:k,title:title,body:body,url:k==='whatsapp'?wl:(nd.url?(url||''):''),due:dueVal,position:pos,file_path:d.file_path,fmt:(k==='devoir'||k==='whatsapp')?d.fmt:'',
+      starts_at:startsAt,duration_min:(k==='live'||k==='whatsapp')?(parseInt(d.duration_min,10)||60):null,replay_url:k==='live'?(safeUrl(d.replay_url)||''):''},d.file);
+    toast(d.id?'Contenu mis à jour':k==='devoir'?'Devoir publié':'Contenu ajouté','ok');ui.open[d.code+'|'+d.num]=true;
   }catch(e){if(btn){btn.disabled=false;btn.textContent=d.id?'Enregistrer':'Ajouter'}return toast(e.message,'ko')}
   closeDialog();render()}
 
 /* ----- dialogue nouveau cours ----- */
-function openCourseDialog(){ui.courseDlg={code:'',title:'',year:YEARS[0],axis:(DATA.axes||[])[0]||'',credits:'3 cr.',prof:'',schedule:'',prereq:'',mode:'asynchrone',room_url:'',desc:''};renderCourseDialog()}
+function openCourseDialog(){ui.courseDlg={code:'',title:'',year:YEARS[0],axis:(DATA.axes||[])[0]||'',credits:'3 cr.',prof:'',schedule:'',prereq:'',mode:'asynchrone',room_url:'',whatsapp_url:'',desc:''};renderCourseDialog()}
 function renderCourseDialog(){
   var d=ui.courseDlg;if(!d)return;
   var opt=function(list,cur){return list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')};
@@ -938,7 +1094,7 @@ function renderCourseDialog(){
    '<div class="field"><label class="lbl">Axe</label><select class="select" data-c="axis">'+opt(DATA.axes||[],d.axis)+'</select></div>'+
    '<div class="field"><label class="lbl">Modalité</label><select class="select" data-c="mode">'+['asynchrone','synchrone','hybride'].map(function(m){return '<option value="'+m+'"'+(d.mode===m?' selected':'')+'>'+MODE_LABELS[m]+'</option>'}).join('')+'</select></div></div>'+
    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">'+inp('Enseignant','prof')+inp('Crédits','credits')+inp('Horaire','schedule','ex. Jeudi 18 h – 21 h')+'</div>'+
-   inp('Préalable (facultatif)','prereq')+inp('Lien de la salle virtuelle (facultatif)','room_url','https://')+
+   inp('Préalable (facultatif)','prereq')+inp('Lien de la salle virtuelle (facultatif)','room_url','https://')+inp('Lien du groupe WhatsApp du cours (facultatif)','whatsapp_url','https://chat.whatsapp.com/…')+
    '<div class="field"><label class="lbl">Description</label><textarea class="textarea" rows="4" data-c="desc">'+esc(d.desc)+'</textarea></div></div>'+
    '<div class="foot"><button class="btn ghost" data-act="dlg-close">Annuler</button><button class="btn" data-act="course-save">Créer le cours</button></div></div></div>'}
 async function saveCourseDialog(){
@@ -947,7 +1103,8 @@ async function saveCourseDialog(){
   if(!title)return toast('Le titre est requis.','ko');
   if(allCourses().some(function(c){return String(c.code).toLowerCase()===code.toLowerCase()}))return toast('Ce code de cours existe déjà.','ko');
   if(d.room_url&&d.room_url.trim()&&!safeUrl(d.room_url))return toast('Lien de salle invalide.','ko');
-  var data={code:code,title:title,year:d.year,axis:d.axis,credits:d.credits,prof:d.prof,schedule:d.schedule,prereq:d.prereq,desc:d.desc,mode:d.mode,room_url:safeUrl(d.room_url)||'',room_note:'',objectifs:[],
+  if(d.whatsapp_url&&d.whatsapp_url.trim()&&!waUrl(d.whatsapp_url))return toast("Lien WhatsApp invalide : utilisez le lien d'invitation du groupe (https://chat.whatsapp.com/…).",'ko');
+  var data={code:code,title:title,year:d.year,axis:d.axis,credits:d.credits,prof:d.prof,schedule:d.schedule,prereq:d.prereq,desc:d.desc,mode:d.mode,room_url:safeUrl(d.room_url)||'',whatsapp_url:waUrl(d.whatsapp_url)||'',room_note:'',objectifs:[],
     seances:[{num:'01',titre:'Séance 1',desc:'',lectures:[],youtube:null}],devoir:null,custom:true};
   try{await S.saveCustomCourse(code,data)}catch(e){return fail(e)}
   state.custom[code]=data;toast('Cours créé','ok');closeDialog();go('#/cours/'+encodeURIComponent(code))}
@@ -963,17 +1120,18 @@ async function render(){
   if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.lastRoute=key;sy=0;if(r.name!=='admin')ui.settingsDraft=null}
   if(r.name==='redirect'){location.hash=r.to;return}
   if(r.name==='login'&&user){location.hash='#/tableau-de-bord';return}
-  if((r.name==='course'||r.name==='dash'||r.name==='admin')&&!user){location.hash='#/login';return}
+  if((r.name==='course'||r.name==='dash'||r.name==='admin'||r.name==='messages')&&!user){location.hash='#/login';return}
   if(r.name==='admin'&&user.role!=='admin'){location.hash='#/';return}
   if(r.name==='course'&&!enrolled(user,r.code)){toast("Ce cours ne fait pas partie de vos cours : demandez l'accès à l'administrateur.",'ko');location.hash='#/tableau-de-bord';return}
   var ctx={},page='';
   try{
     if(r.name==='course'){
-      var res=await Promise.all([S.blocks(r.code),S.progress(r.code),S.subs(r.code),S.forum(r.code)]);
-      ctx.blocks=res[0];ctx.completed=res[1];ctx.subs=res[2];ctx.posts=res[3];ctx.urls=await S.fileUrls(ctx.blocks);
+      var res=await Promise.all([S.blocks(r.code),S.progress(r.code),S.subs(r.code),S.forum(r.code),S.messages(r.code).then(function(x){return {list:x}},function(e){return {list:[],err:e.message}})]);
+      ctx.blocks=res[0];ctx.completed=res[1];ctx.subs=res[2];ctx.posts=res[3];ctx.cmsgs=res[4].list;ctx.cmsgErr=res[4].err;ctx.urls=await S.fileUrls(ctx.blocks);
     }
     if(r.name==='admin'){ctx.profiles=await S.profiles();ctx.invites=await S.invites()}
-    if(r.name==='dash'){ctx.live=await S.upcomingLive(user.role==='admin'?null:(user.course_codes||[]))}
+    if(r.name==='dash'){ctx.live=await S.upcomingLive(user.role==='admin'?null:(user.course_codes||[]));try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[]}}
+    if(r.name==='messages'){try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[];ctx.msgErr=e.message}}
   }catch(e){toast(e.message||'Erreur de chargement','ko')}
   if(tk!==rtoken)return;
   ui.ctx=ctx;
@@ -981,8 +1139,12 @@ async function render(){
   else if(r.name==='login')page=viewLogin();
   else if(r.name==='dash')page=viewDash(user,ctx);
   else if(r.name==='admin')page=viewAdmin(ctx);
+  else if(r.name==='messages')page=viewMessages(user,ctx);
   else if(r.name==='course')page=viewCourse(user,r.code,ctx);
+  if(ctx.msgs)state.msgs=ctx.msgs;
   app.innerHTML=navbar(user)+page;
+  if(r.name==='messages')markSeen();
+  updateBadge();
   window.scrollTo(0,sy)}
 
 /* ================= Événements ================= */
@@ -1009,7 +1171,7 @@ document.addEventListener('click',function(e){
    case 'edit-cancel':ui.editing=false;ui.draft=null;render();break;
    case 'edit-save':
      if(!canEdit(user,r.code))return toast('Vous ne pouvez pas modifier ce cours','ko');
-     var dr=ui.draft;var data={title:dr.title,prof:dr.prof,credits:dr.credits,schedule:dr.schedule,prereq:dr.prereq,desc:dr.desc,objectifs:dr.objectifs,seances:dr.seances,year:dr.year,axis:dr.axis,mode:dr.mode||'asynchrone',room_url:safeUrl(dr.room_url)||'',room_note:dr.room_note||''};
+     var dr=ui.draft;if(dr.whatsapp_url&&dr.whatsapp_url.trim()&&!waUrl(dr.whatsapp_url))return toast("Lien WhatsApp invalide : utilisez le lien d'invitation du groupe (https://chat.whatsapp.com/…).",'ko');var data={title:dr.title,prof:dr.prof,credits:dr.credits,schedule:dr.schedule,prereq:dr.prereq,desc:dr.desc,objectifs:dr.objectifs,seances:dr.seances,year:dr.year,axis:dr.axis,mode:dr.mode||'asynchrone',room_url:safeUrl(dr.room_url)||'',room_note:dr.room_note||'',whatsapp_url:waUrl(dr.whatsapp_url)||''};
      await S.saveEdit(r.code,data);state.edits[r.code]=data;ui.editing=false;ui.draft=null;toast('Cours mis à jour','ok');render();break;
    case 'seance-add':var mx=(ui.draft.seances||[]).reduce(function(m,s){return Math.max(m,parseInt(s.num,10)||0)},0)+1;var n=String(mx);while(n.length<2)n='0'+n;
      ui.draft.seances=(ui.draft.seances||[]).concat([{num:n,titre:'Nouvelle séance',desc:'',lectures:[],youtube:null}]);render();break;
@@ -1045,9 +1207,21 @@ document.addEventListener('click',function(e){
      await S.saveSettings(out);state.settings=out;ui.settingsDraft=null;toast("Page d'accueil enregistrée",'ok');render();break;
    case 'settings-reset':if(!confirm("Rétablir les textes et couleurs d'origine ?"))return;await S.saveSettings({});state.settings={};ui.settingsDraft=null;toast('Valeurs par défaut rétablies','ok');render();break;
    case 'jitsi-gen':if(ui.blockDlg){ui.blockDlg.url=jitsiUrl(ui.blockDlg.code);var ue=document.querySelector('[data-b=url]');if(ue)ue.value=ui.blockDlg.url}break;
+   case 'wa-fill':if(ui.blockDlg){var cwu=waUrl((getCourse(ui.blockDlg.code)||{}).whatsapp_url);if(!cwu)return toast("Aucun groupe WhatsApp n'est relié à ce cours.",'ko');ui.blockDlg.url=cwu;var we=document.querySelector('[data-b=url]');if(we)we.value=cwu}break;
+   case 'msg-send':await sendMessage(el);break;
+   case 'msg-del':if(!confirm('Supprimer ce message ?'))return;await S.deleteMessage(el.getAttribute('data-id'));state.msgs=(state.msgs||[]).filter(function(m){return String(m.id)!==el.getAttribute('data-id')});toast('Message supprimé','ok');render();break;
    case 'dlg-close':closeDialog();break;
    case 'dlg-save':await saveDialog();break;
   }}catch(err){fail(err)}})()});
+async function sendMessage(el){var user=state.user;var fixed=el.getAttribute('data-fixed')||'';var key=fixed||'_';ui.msgDrafts=ui.msgDrafts||{};var dr=ui.msgDrafts[key]||{};
+  var dest=fixed?'c:'+fixed:(dr.dest||(destOptions(user)[0]||[])[0]);var subject=(dr.subject||'').trim(),body=(dr.body||'').trim();
+  if(!dest)return toast('Choisissez les destinataires.','ko');if(!subject)return toast('Ajoutez un objet à votre message.','ko');if(!body)return toast('Écrivez votre message.','ko');
+  var scope=dest==='all'?'all':'course';var code=scope==='course'?dest.slice(2):null;
+  if(scope==='all'&&user.role!=='admin')return toast("Seul l'administrateur peut écrire à tous les étudiants.",'ko');
+  if(scope==='course'&&!canEdit(user,code))return toast('Vous ne pouvez écrire qu\'aux étudiants de vos cours.','ko');
+  el.disabled=true;
+  try{await S.addMessage({scope:scope,course_code:code,subject:subject,body:body})}catch(e){el.disabled=false;return fail(e)}
+  ui.msgDrafts[key]={dest:dr.dest};toast('Message envoyé','ok');render()}
 async function postForum(){var r=route();var inp=document.getElementById('forum-input');if(!inp)return;var t=inp.value.trim();if(!t)return;
   try{await S.addForum(r.code,t);render()}catch(e){fail(e)}}
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='forum-input'){e.preventDefault();postForum()}if(e.key==='Escape'&&(ui.dialog||ui.blockDlg||ui.courseDlg))closeDialog()});
@@ -1063,11 +1237,12 @@ document.addEventListener('submit',function(e){
       state.user=rs.user;
       if(!state.user){errBox.innerHTML='<div class="err">Profil introuvable après inscription. Contactez l\'administrateur.</div>';btn.disabled=false;return}
     }else{state.user=await S.login(email,pw)}
-    await loadShared();
+    await loadShared();refreshMsgs();
     ui.authMsg='';go('#/tableau-de-bord');
   }catch(err){errBox.innerHTML='<div class="err">'+esc(err.message)+'</div>';btn.disabled=false}})()});
 document.addEventListener('input',function(e){var t=e.target;
   if(t.id==='course-search'){ui.q=t.value;document.getElementById('grid').innerHTML=gridHTML();return}
+  if(t.hasAttribute('data-m')){var mk=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk]=ui.msgDrafts[mk]||{})[t.getAttribute('data-m')]=t.value;return}
   if(t.id==='user-search'){ui.adminQ=t.value;document.getElementById('users-table').innerHTML=usersTable();return}
   if(t.hasAttribute('data-bind')&&ui.draft){ui.draft[t.getAttribute('data-bind')]=t.value;return}
   if(t.hasAttribute('data-seance')&&ui.draft){ui.draft.seances[+t.getAttribute('data-i')][t.getAttribute('data-seance')]=t.value;return}
@@ -1078,11 +1253,13 @@ document.addEventListener('input',function(e){var t=e.target;
   if(t.hasAttribute('data-d')&&ui.dialog&&t.tagName==='INPUT'){ui.dialog[t.getAttribute('data-d')]=t.value;return}});
 document.addEventListener('change',function(e){var t=e.target;
   if(t.id==='role-filter'){ui.adminRole=t.value;document.getElementById('users-table').innerHTML=usersTable();return}
+  if(t.id==='msg-filter'){ui.msgFilter=t.value;var ml=document.getElementById('msg-list');if(ml)ml.innerHTML=msgListHTML(ui.ctx.msgs,state.user,ui.msgFilter);return}
+  if(t.hasAttribute('data-m')){var mk2=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk2]=ui.msgDrafts[mk2]||{})[t.getAttribute('data-m')]=t.value;return}
   if(t.tagName==='SELECT'){
     if(t.hasAttribute('data-bind')&&ui.draft){ui.draft[t.getAttribute('data-bind')]=t.value;return}
-    if(t.hasAttribute('data-b')&&ui.blockDlg){ui.blockDlg[t.getAttribute('data-b')]=t.value;return}
+    if(t.hasAttribute('data-b')&&ui.blockDlg){ui.blockDlg[t.getAttribute('data-b')]=t.value;if(t.getAttribute('data-b')==='fmt'){ui.blockDlg.file=null;renderBlockDialog()}return}
     if(t.hasAttribute('data-c')&&ui.courseDlg){ui.courseDlg[t.getAttribute('data-c')]=t.value;return}}
-  if(t.hasAttribute('data-bkind')&&ui.blockDlg){ui.blockDlg.kind=t.value;ui.blockDlg.file=null;renderBlockDialog();return}
+  if(t.hasAttribute('data-bkind')&&ui.blockDlg){ui.blockDlg.kind=t.value;ui.blockDlg.file=null;ui.blockDlg.fmt='';defaultFmt(ui.blockDlg);renderBlockDialog();return}
   if(t.hasAttribute('data-bfile')&&ui.blockDlg){ui.blockDlg.file=(t.files&&t.files[0])||null;
     if(ui.blockDlg.file&&!ui.blockDlg.title){var ti=document.querySelector('[data-b=title]');var nm=ui.blockDlg.file.name.replace(/\.[^.]+$/,'');if(ti){ti.value=nm;ui.blockDlg.title=nm}}return}
   if(t.hasAttribute('data-d')&&ui.dialog&&t.tagName==='SELECT'){ui.dialog[t.getAttribute('data-d')]=t.value;renderDialog();return}
@@ -1101,7 +1278,7 @@ window.addEventListener('hashchange',render);
     if(CLOUD&&!CLOUD_LIB_OK){state.ready=true;render();return}
     await loadSettings();applyTheme(getSettings());
     state.user=await S.init();
-    if(state.user)await loadShared();
+    if(state.user){await loadShared();refreshMsgs()}
   }catch(e){console.error(e)}
   state.ready=true;render();
 })();
