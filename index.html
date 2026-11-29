@@ -342,6 +342,7 @@ thead{background:var(--background-paper)}
 .acc-trig .st{font-family:var(--font-serif);font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--foreground)}
 .acc-head input[type=checkbox]{width:20px;height:20px}
 .acc-body{border-top:1px solid var(--border);padding-top:16px}
+.stabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 14px;padding-bottom:2px}.stbtn{white-space:nowrap;padding:6px 12px;border-radius:999px;border:1px solid var(--border);font-size:13px;font-weight:500;background:var(--background);color:var(--muted-foreground)}.stbtn.on{background:linear-gradient(135deg,#3F96B4,#2B7A97);color:#fff;border-color:transparent}.stbtn .ct{opacity:.75;margin-left:4px;font-size:12px}.spane .stack6,.spane .stack{margin-top:0}
 .flist{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
 .flist li{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:6px 8px;background:var(--card)}
 .flist .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
@@ -500,16 +501,16 @@ function updateBadge(){var b=document.getElementById('nb-msg');if(!b)return;var 
 async function refreshMsgs(){if(!state.user)return;try{state.msgs=await S.messages()}catch(e){state.msgs=[]}updateBadge()}
 function destOptions(user){var o=[];if(user.role==='admin')o.push(['all','Tous les étudiants (tous les cours)']);
   allCourses().filter(function(c){return canEdit(user,c.code)}).forEach(function(c){o.push(['c:'+c.code,c.code+' — '+c.title])});return o}
-function composerHTML(user,fixed){
+function composerHTML(user,fixed,num){
   if(!(user.role==='admin'||user.role==='enseignant'))return '';
-  ui.msgDrafts=ui.msgDrafts||{};var key=fixed||'_';var dr=ui.msgDrafts[key]=ui.msgDrafts[key]||{};var opts=destOptions(user);
+  ui.msgDrafts=ui.msgDrafts||{};var key=fixed?(fixed+(num?'|'+num:'')):'_';var dr=ui.msgDrafts[key]=ui.msgDrafts[key]||{};var opts=destOptions(user);
   if(!fixed&&!opts.length)return '<div class="warnbox">Aucun cours ne vous est encore assigné : vous ne pouvez pas envoyer de messages pour le moment.</div>';
   var dest=dr.dest||(opts[0]||[])[0];
   return '<div class="card box20 composer"><h4 style="font-weight:600">'+ic('mail')+' Nouveau message</h4><div class="stack mt3">'+
-   (fixed?'<p class="hint">Destinataires : les étudiants inscrits à ce cours.</p>':'<div class="field"><label class="lbl">Destinataires</label><select class="select" data-m="dest" data-mk="'+esc(key)+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(dest===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>')+
+   (fixed?'<p class="hint">Destinataires : les étudiants inscrits à ce cours (message lié à la séance '+esc(num||'')+').</p>':'<div class="field"><label class="lbl">Destinataires</label><select class="select" data-m="dest" data-mk="'+esc(key)+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(dest===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>')+
    '<div class="field"><label class="lbl">Objet</label><input class="input" data-m="subject" data-mk="'+esc(key)+'" value="'+esc(dr.subject||'')+'" placeholder="ex. Changement d’horaire de la séance 4"></div>'+
    '<div class="field"><label class="lbl">Message</label><textarea class="textarea" rows="5" data-m="body" data-mk="'+esc(key)+'" placeholder="Écrivez votre message aux étudiants…">'+esc(dr.body||'')+'</textarea></div>'+
-   '<div><button class="btn" data-act="msg-send"'+(fixed?' data-fixed="'+esc(fixed)+'"':'')+'>'+ic('send')+' Envoyer</button></div></div></div>'}
+   '<div><button class="btn" data-act="msg-send"'+(fixed?' data-fixed="'+esc(fixed)+'"'+(num?' data-num="'+esc(num)+'"':''):'')+'>'+ic('send')+' Envoyer</button></div></div></div>'}
 function msgTarget(m){if(m.scope==='all')return 'Tous les étudiants';var c=getCourse(m.course_code);return c?c.title:m.course_code}
 function msgListHTML(list,user,filter){
   var l=(list||[]).filter(function(m){if(!filter||filter==='tous')return true;if(filter==='all')return m.scope==='all';return m.scope==='course'&&('c:'+m.course_code)===filter});
@@ -517,7 +518,7 @@ function msgListHTML(list,user,filter){
   return l.map(function(m){var tgt=msgTarget(m);var isNew=isNewMsg(m);var can=user.role==='admin'||m.sender_id===user.id;
     var share=waShare('*'+(m.subject||'Message')+'*\n'+m.body+'\n— '+m.sender_name+' · '+tgt+' (Makandal)');
     return '<div class="box msg'+(isNew?' new':'')+'"><div class="sp" style="align-items:flex-start"><div><div style="font-weight:600">'+esc(m.subject||'(sans objet)')+(isNew?' <span class="tag soon">Nouveau</span>':'')+'</div>'+
-     '<div class="hint">'+esc(m.sender_name)+' · '+esc(ROLE_LABELS[m.sender_role]||m.sender_role)+' · '+esc(fmtDate(m.created_at))+'</div><div style="margin-top:6px"><span class="tag">'+esc(tgt)+'</span></div></div>'+
+     '<div class="hint">'+esc(m.sender_name)+' · '+esc(ROLE_LABELS[m.sender_role]||m.sender_role)+' · '+esc(fmtDate(m.created_at))+'</div><div style="margin-top:6px"><span class="tag">'+esc(tgt)+'</span>'+(m.seance_num?' <span class="tag">Séance '+esc(m.seance_num)+'</span>':'')+'</div></div>'+
      (can?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="msg-del" data-id="'+esc(m.id)+'" aria-label="Supprimer">'+ic('trash')+'</button>':'')+'</div>'+
      '<div class="mb">'+esc(m.body)+'</div>'+(can?'<div class="row mt3"><a class="btn outline sm" href="'+esc(share)+'" target="_blank" rel="noopener noreferrer">'+ic('wa')+' Partager sur WhatsApp</a></div>':'')+'</div>'}).join('')}
 function msgPreviewHTML(list,user){
@@ -663,10 +664,10 @@ var Local=(function(){
     setProgress:async function(code,num,done){var u=cur();var k=pk(u.id,code);var s=(D().progress[k]||[]).slice();var i=s.indexOf(num);
       if(done&&i<0)s.push(num);if(!done&&i>=0)s.splice(i,1);s.sort();D().progress[k]=s;saveDB(D())},
     forum:async function(code){return D().forum.filter(function(p){return p.code===code}).sort(function(a,b){return a.created_at<b.created_at?1:-1})},
-    addForum:async function(code,text){var u=cur();D().forum.push({id:uid(),code:code,user_id:u.id,author_name:u.name,role:u.role,text:text,created_at:new Date().toISOString()});saveDB(D())},
+    addForum:async function(code,num,text){var u=cur();D().forum.push({id:uid(),code:code,seance_num:num,user_id:u.id,author_name:u.name,role:u.role,text:text,created_at:new Date().toISOString()});saveDB(D())},
     subs:async function(code){var u=cur();var ed=u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(code)>=0);
       return D().subs.filter(function(s){return s.code===code&&(ed||s.user_id===u.id)}).sort(function(a,b){return a.created_at<b.created_at?1:-1})},
-    addSub:async function(code,text){var u=cur();D().subs.push({id:uid(),code:code,user_id:u.id,student_name:u.name,text:text,grade:null,feedback:'',created_at:new Date().toISOString()});saveDB(D())},
+    addSub:async function(code,text,num,bid){var u=cur();D().subs.push({id:uid(),code:code,seance_num:num||null,block_id:bid||null,user_id:u.id,student_name:u.name,text:text,grade:null,feedback:'',created_at:new Date().toISOString()});saveDB(D())},
     grade:async function(id,grade,fb){var s=D().subs.find(function(x){return x.id===id});if(!s)throw new Error('Soumission introuvable');s.grade=grade;s.feedback=fb;saveDB(D())},
     messages:async function(code){var u=cur();return D().msgs.filter(function(m){
         if(code)return m.scope==='course'&&m.course_code===code&&(u.role==='admin'||(u.course_codes||[]).indexOf(code)>=0);
@@ -674,7 +675,7 @@ var Local=(function(){
     addMessage:async function(m){var u=cur();
       if(m.scope==='all'&&u.role!=='admin')throw new Error("Seul l'administrateur peut écrire à tous les étudiants.");
       if(m.scope==='course'&&!(u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(m.course_code)>=0)))throw new Error("Vous ne pouvez écrire qu'aux étudiants de vos cours.");
-      D().msgs.push({id:uid(),scope:m.scope,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_id:u.id,sender_name:u.name||u.email,sender_role:u.role,created_at:new Date().toISOString()});saveDB(D())},
+      D().msgs.push({id:uid(),scope:m.scope,seance_num:m.seance_num||null,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_id:u.id,sender_name:u.name||u.email,sender_role:u.role,created_at:new Date().toISOString()});saveDB(D())},
     deleteMessage:async function(id){var u=cur();var m=D().msgs.find(function(x){return x.id===id});if(!m)return;if(u.role!=='admin'&&m.sender_id!==u.id)throw new Error('Accès refusé');D().msgs=D().msgs.filter(function(x){return x.id!==id});saveDB(D())}
   }})();
 
@@ -750,16 +751,16 @@ var Cloud=(function(){
       if(done)await q(C().from('progress').upsert({user_id:u,course_code:code,seance_num:num},{onConflict:'user_id,course_code,seance_num'}));
       else await q(C().from('progress').delete().eq('user_id',u).eq('course_code',code).eq('seance_num',num))},
     forum:async function(code){return await q(C().from('forum_posts').select('*').eq('course_code',code).order('created_at',{ascending:false}))},
-    addForum:async function(code,text){var me=state.user;await q(C().from('forum_posts').insert({course_code:code,author_name:me.name,role:me.role,text:text}))},
+    addForum:async function(code,num,text){var me=state.user;try{await q(C().from('forum_posts').insert({course_code:code,seance_num:num,author_name:me.name,role:me.role,text:text}))}catch(e){throw new Error(/seance_num|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
     subs:async function(code){return await q(C().from('submissions').select('*').eq('course_code',code).order('created_at',{ascending:false}))},
-    addSub:async function(code,text){var me=state.user;await q(C().from('submissions').insert({course_code:code,student_name:me.name,text:text}))},
+    addSub:async function(code,text,num,bid){var me=state.user;try{await q(C().from('submissions').insert({course_code:code,seance_num:num||null,block_id:bid||null,student_name:me.name,text:text}))}catch(e){throw new Error(/seance_num|block_id|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
     grade:async function(id,grade,fb){await q(C().from('submissions').update({grade:grade,feedback:fb}).eq('id',id))},
     messages:async function(code){
       try{var qq=C().from('messages').select('*').order('created_at',{ascending:false}).limit(100);if(code)qq=qq.eq('scope','course').eq('course_code',code);return await q(qq)}
       catch(e){throw new Error(/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
     addMessage:async function(m){var me=state.user;
-      try{await q(C().from('messages').insert({scope:m.scope,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_name:me.name||me.email,sender_role:me.role}))}
-      catch(e){throw new Error(/row-level security/i.test(e.message)?"Vous n'avez pas le droit d'envoyer ce message à ces destinataires.":/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
+      try{await q(C().from('messages').insert({scope:m.scope,seance_num:m.seance_num||null,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_name:me.name||me.email,sender_role:me.role}))}
+      catch(e){throw new Error(/seance_num/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit d'envoyer ce message à ces destinataires.":/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
     deleteMessage:async function(id){await q(C().from('messages').delete().eq('id',id))}
   }})();
 
@@ -917,11 +918,62 @@ function blockHTML(b,url,edit){
   }
   return h}
 
-function seanceBody(s,code,ctx,user){
-  var edit=canEdit(user,code);var bl=(ctx.blocks||[]).filter(function(b){return b.seance_num===s.num&&b.kind!=='devoir'});
+function seanceBody(s,code,ctx,user,firstNum,base){
+  var edit=canEdit(user,code);var isStu=user.role==='etudiant';var key=code+'|'+s.num;var num=s.num;
+  var inS=function(x){return (x.seance_num||firstNum)===num};
+  var all=(ctx.blocks||[]).filter(function(b){return b.seance_num===num});
+  var cont=all.filter(function(b){return ['devoir','live','whatsapp'].indexOf(b.kind)<0});
+  var lives=all.filter(function(b){return b.kind==='live'}).sort(function(a,b){return new Date(a.starts_at)-new Date(b.starts_at)});
+  var was=all.filter(function(b){return b.kind==='whatsapp'}).sort(function(a,b){return new Date(a.starts_at)-new Date(b.starts_at)});
+  var devs=all.filter(function(b){return b.kind==='devoir'});
+  var subs=(ctx.subs||[]);var posts=(ctx.posts||[]).filter(inS);var cm=(ctx.cmsgs||[]).filter(inS);
+  var devIds=devs.map(function(b){return b.id});
+  var mySubs=function(b){return subs.filter(function(x){return x.block_id===b.id})};
+  var orphan=(num===firstNum)?subs.filter(function(x){return !x.block_id||(ctx.blocks||[]).every(function(b){return b.id!==x.block_id})}):[];
+  var nsub=devs.reduce(function(n,b){return n+mySubs(b).length},0)+orphan.length;
+  var cur=(ui.stab||{})[key]||'contenus';
+  var tabs=[['contenus','Contenus',cont.length],['live','En direct',lives.length],['wa','WhatsApp',was.length],['devoirs','Devoirs',devs.length],['msgs','Messages',cm.length],['forum','Forum',posts.length]];
   var h='<p>'+esc(s.desc)+'</p><div class="chips">'+(s.lectures||[]).map(function(l){return '<span class="chip">'+ic('file','s35')+' '+esc(l.label)+'</span>'}).join('')+(s.youtube?'<span class="chip vid">'+ic('play','s35')+' Vidéo</span>':'')+'</div>';
-  if(bl.length)h+='<div class="blocks">'+bl.map(function(b){return blockHTML(b,(ctx.urls||{})[b.id],edit)}).join('')+'</div>';
-  if(edit)h+='<div class="addrow"><button class="btn outline sm" data-act="blk-new" data-num="'+esc(s.num)+'">'+ic('plus')+' Ajouter du contenu</button></div>';
+  h+='<div class="stabs" role="tablist">'+tabs.map(function(t){return '<button class="stbtn'+(cur===t[0]?' on':'')+'" data-act="stab" data-key="'+esc(key)+'" data-v="'+t[0]+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
+  var pane=function(v,inner){return '<div class="spane" data-v="'+v+'"'+(cur===v?'':' hidden')+'>'+inner+'</div>'};
+  // contenus
+  var c='';
+  if(cont.length)c+='<div class="blocks">'+cont.map(function(b){return blockHTML(b,(ctx.urls||{})[b.id],edit)}).join('')+'</div>';
+  else c+='<p class="sm muted">Aucun contenu pour cette séance.</p>';
+  if(edit)c+='<div class="addrow"><button class="btn outline sm" data-act="blk-new" data-num="'+esc(num)+'">'+ic('plus')+' Ajouter du contenu</button></div>';
+  h+=pane('contenus',c);
+  // live
+  var up=lives.filter(function(b){return liveState(b)!=='past'}),past=lives.filter(function(b){return liveState(b)==='past'}).reverse();
+  var l='<div class="stack6">';
+  if(edit)l+='<div><button class="btn" data-act="blk-new" data-num="'+esc(num)+'" data-kind="live">'+ic('plus')+' Planifier un cours en direct</button></div>';
+  l+=up.map(function(b){return blockHTML(b,null,edit)}).join('')+past.map(function(b){return blockHTML(b,null,edit)}).join('');
+  if(!lives.length)l+='<p class="sm muted">Aucun cours en direct planifié pour cette séance.</p>';
+  h+=pane('live',l+'</div>');
+  // whatsapp
+  var gu=waUrl(base.whatsapp_url);
+  var w='<div class="stack6"><div class="blk wa" style="padding:16px"><div class="bt">'+ic('wa')+'Groupe WhatsApp du cours</div>'+(gu?'<div class="row" style="margin-top:10px">'+waBtn(gu,'Rejoindre le groupe')+'</div>':'<div class="bb">'+(edit?"Aucun groupe relié : collez le lien d'invitation dans « Modifier la structure » du cours.":"Aucun groupe WhatsApp n'est encore relié à ce cours.")+'</div>')+'</div>';
+  if(edit)w+='<div><button class="btn wa" data-act="blk-new" data-num="'+esc(num)+'" data-kind="whatsapp">'+ic('plus')+' Planifier une rencontre WhatsApp</button></div>';
+  w+=was.map(function(b){return blockHTML(b,null,edit)}).join('');
+  if(!was.length)w+='<p class="sm muted">Aucune rencontre WhatsApp planifiée pour cette séance.</p>';
+  h+=pane('wa',w+'</div>');
+  // devoirs
+  var subHTML=function(x){return '<div class="box"><div class="sp"><span class="sm" style="font-weight:500">'+esc(x.student_name)+'</span>'+(x.grade?'<span class="grade">'+esc(x.grade)+'</span>':'<span class="xs muted">Non noté</span>')+'</div><p class="sm muted" style="margin-top:8px;white-space:pre-wrap">'+esc(x.text)+'</p>'+(x.feedback?'<p class="retour">Retour : '+esc(x.feedback)+'</p>':'')+(edit?'<button class="btn outline sm mt3" data-act="grade" data-id="'+esc(x.id)+'">Noter</button>':'')+'</div>'};
+  var d='<div class="stack6">';
+  if(edit)d+='<div><button class="btn" data-act="blk-new" data-num="'+esc(num)+'" data-kind="devoir">'+ic('plus')+' Publier un devoir</button><p class="hint" style="margin-top:8px">Consignes écrites, document, image, audio, vidéo, formulaire en ligne ou lien.</p></div>';
+  d+=devs.map(function(b){var ms=mySubs(b);
+    return '<div class="stack">'+blockHTML(b,(ctx.urls||{})[b.id],edit)+
+     (isStu?'<div class="card box20"><h4 style="font-weight:600">Soumettre mon travail</h4><textarea class="textarea mt3" rows="3" data-sub-text="'+esc(b.id)+'" placeholder="Rédigez ou collez votre travail ici…"></textarea><button class="btn mt3" data-act="sub-send" data-id="'+esc(b.id)+'" data-num="'+esc(num)+'">'+ic('send')+' Soumettre</button></div>':'')+
+     '<h4 class="sec-title">'+(edit?'Soumissions des étudiants':'Mes soumissions')+' ('+ms.length+')</h4>'+ms.map(subHTML).join('')+(ms.length?'':'<p class="sm muted">Aucune soumission.</p>')+'</div>'}).join('');
+  if(!devs.length)d+='<p class="sm muted">Aucun devoir publié pour cette séance.</p>';
+  if(orphan.length)d+='<div class="stack"><h4 class="sec-title">Soumissions antérieures ('+orphan.length+')</h4>'+orphan.map(subHTML).join('')+'</div>';
+  h+=pane('devoirs',d+'</div>');
+  // messages
+  var m='<div class="stack6">'+(ctx.cmsgErr?'<div class="warnbox">'+esc(ctx.cmsgErr)+'</div>':'')+(edit?composerHTML(user,code,num):'')+'<div class="stack"><h4 class="sec-title">Messages de la séance ('+cm.length+')</h4>'+msgListHTML(cm,user,'tous')+'</div></div>';
+  h+=pane('msgs',m);
+  // forum
+  var f='<div class="stack4"><div class="card box20"><div class="row" style="flex-wrap:nowrap"><input class="input" data-fin="'+esc(num)+'" placeholder="Posez une question ou partagez une idée sur cette séance…"><button class="btn" data-act="forum-post" data-num="'+esc(num)+'" style="flex-shrink:0">'+ic('send')+'</button></div></div><div class="stack">'+
+   posts.map(function(p){return '<div class="box"><div class="row" style="align-items:center;gap:8px"><span class="avatar">'+ic('msg','s35')+'</span><span class="sm" style="font-weight:500">'+esc(p.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[p.role]||p.role)+'</span></div><p class="sm" style="margin-top:8px">'+esc(p.text)+'</p></div>'}).join('')+(posts.length?'':'<p class="sm muted">Aucun message. Lancez la discussion !</p>')+'</div></div>';
+  h+=pane('forum',f);
   return h}
 
 function viewCourse(user,code,ctx){
@@ -947,39 +999,19 @@ function viewCourse(user,code,ctx){
   if(isStu&&!ui.editing&&total>0)h+='<div class="mt6"><div class="sp sm" style="margin-bottom:6px"><span style="font-weight:500">Ma progression</span><span class="muted" id="prog-label">'+pct+'% · '+completed.length+'/'+total+' séances</span></div><div class="progress"><i style="width:'+pct+'%"></i></div></div>';
   h+='</div>';
   if((base.objectifs||[]).length&&!ui.editing)h+='<div class="paper objbox"><h2>Objectifs d\'apprentissage</h2><ul>'+base.objectifs.map(function(o){return '<li>'+ic('check')+' <span>'+esc(o)+'</span></li>'}).join('')+'</ul></div>';
-  h+='<div class="tabs"><div class="tablist">'+[['seances','Séances'],['live','En direct'],['wa','WhatsApp'],['devoir','Devoir'],['msgs','Messages'],['forum','Forum']].map(function(t){return '<button class="tabbtn'+(ui.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
-  // Séances
-  h+='<div class="pane" data-pane="seances"'+(ui.tab==='seances'?'':' hidden')+'>';
+  var firstNum=((base.seances||[])[0]||{}).num;var d0=base.devoir;
+  h+='<div class="tabs" style="margin-top:24px">';
+  if(d0&&!ui.editing)h+='<div class="paper" style="padding:20px;margin-bottom:20px"><h3 class="serif" style="font-size:18px;font-weight:600">Évaluation du cours : '+esc(d0.titre)+'</h3><p class="sm muted" style="margin-top:8px;line-height:1.7">'+esc(d0.desc)+'</p><div class="row xs muted" style="margin-top:12px;gap:16px">'+(d0.echeance?'<span>Échéance : '+esc(d0.echeance)+'</span>':'')+(d0.ponderation?'<span>Pondération : '+esc(d0.ponderation)+'</span>':'')+(d0.format?'<span>Format : '+esc(d0.format)+'</span>':'')+'</div></div>';
   if(ui.editing){
-    h+='<p class="hint" style="margin-bottom:10px">Mode structure : renommez, ajoutez ou supprimez des séances. Le contenu (textes, liens, documents, images, vidéos) s\'ajoute séance par séance une fois l\'enregistrement fait.</p><div class="stack">'+seances.map(function(s,i){return '<div class="box stack" style="gap:8px"><div class="row" style="flex-wrap:nowrap;align-items:center"><span class="mono xs" style="color:var(--ochre);font-weight:600">'+esc(s.num)+'</span><input class="input" style="flex:1" data-seance="titre" data-i="'+i+'" value="'+esc(s.titre)+'"><button class="btn ghost icon" data-act="seance-del" data-i="'+i+'" style="color:var(--destructive)">'+ic('trash')+'</button></div><textarea class="textarea" rows="2" data-seance="desc" data-i="'+i+'" placeholder="Description de la séance">'+esc(s.desc)+'</textarea></div>'}).join('')+
+    h+='<p class="hint" style="margin-bottom:10px">Mode structure : renommez, ajoutez ou supprimez des séances. Le contenu (textes, liens, documents, devoirs, rencontres, messages) s\'ajoute séance par séance une fois l\'enregistrement fait.</p><div class="stack">'+seances.map(function(s,i){return '<div class="box stack" style="gap:8px"><div class="row" style="flex-wrap:nowrap;align-items:center"><span class="mono xs" style="color:var(--ochre);font-weight:600">'+esc(s.num)+'</span><input class="input" style="flex:1" data-seance="titre" data-i="'+i+'" value="'+esc(s.titre)+'"><button class="btn ghost icon" data-act="seance-del" data-i="'+i+'" style="color:var(--destructive)">'+ic('trash')+'</button></div><textarea class="textarea" rows="2" data-seance="desc" data-i="'+i+'" placeholder="Description de la séance">'+esc(s.desc)+'</textarea></div>'}).join('')+
      '<div><button class="btn outline" data-act="seance-add">'+ic('plus')+' Ajouter une séance</button></div></div>';
   }else{
-    h+='<div class="acc">'+seances.map(function(s){var key=code+'|'+s.num;var nb=(ctx.blocks||[]).filter(function(b){return b.seance_num===s.num&&b.kind!=='devoir'}).length;
+    h+='<div class="acc">'+seances.map(function(s){var key=code+'|'+s.num;var nb=(ctx.blocks||[]).filter(function(b){return b.seance_num===s.num}).length;
       return '<div class="acc-item'+(ui.open[key]?' open':'')+'" data-key="'+esc(key)+'"><div class="acc-head">'+
       (isStu?'<input type="checkbox" data-act="seance-check" data-num="'+esc(s.num)+'"'+(completed.indexOf(s.num)>=0?' checked':'')+'>':'')+
       '<button class="acc-trig" data-act="acc"><span class="l"><span class="num">Séance '+esc(s.num)+'</span><span class="st">'+esc(s.titre)+'</span>'+(nb?'<span class="tag">'+nb+' élément'+(nb>1?'s':'')+'</span>':'')+'</span>'+ic('chev')+'</button></div>'+
-      '<div class="acc-body">'+seanceBody(s,code,ctx,user)+'</div></div>'}).join('')+'</div>';
+      '<div class="acc-body">'+seanceBody(s,code,ctx,user,firstNum,base)+'</div></div>'}).join('')+'</div>';
   }
-  h+='</div>';
-  h+=livePane(base,user,ctx,edit);
-  h+=waPane(base,user,ctx,edit);
-  // Devoir
-  var subs=ctx.subs||[];var d=base.devoir;
-  h+='<div class="pane" data-pane="devoir"'+(ui.tab==='devoir'?'':' hidden')+'><div class="stack6">';
-  if(edit)h+='<div><button class="btn" data-act="blk-new" data-num="'+esc(((base.seances||[])[0]||{}).num||'01')+'" data-kind="devoir">'+ic('plus')+' Publier un devoir</button><p class="hint" style="margin-top:8px">Consignes écrites, document, image, audio, vidéo, formulaire en ligne ou lien : choisissez le format dans la fenêtre.</p></div>';
-  if(d)h+='<div class="paper" style="padding:24px"><h3 class="serif" style="font-size:20px;font-weight:600">'+esc(d.titre)+'</h3><p class="sm muted" style="margin-top:8px;line-height:1.7">'+esc(d.desc)+'</p><div class="row xs muted" style="margin-top:12px;gap:16px">'+(d.echeance?'<span>Échéance : '+esc(d.echeance)+'</span>':'')+(d.ponderation?'<span>Pondération : '+esc(d.ponderation)+'</span>':'')+(d.format?'<span>Format : '+esc(d.format)+'</span>':'')+'</div></div>';
-  var seanceDevoirs=(ctx.blocks||[]).filter(function(b){return b.kind==='devoir'});
-  if(seanceDevoirs.length)h+='<div class="stack"><h4 class="sec-title">Devoirs publiés ('+seanceDevoirs.length+')</h4>'+seanceDevoirs.map(function(b){return blockHTML(b,(ctx.urls||{})[b.id],edit)}).join('')+'</div>';
-  if(isStu)h+='<div class="card box20"><h4 style="font-weight:600">Soumettre mon devoir</h4><textarea id="sub-text" class="textarea mt3" rows="4" placeholder="Rédigez ou collez votre travail ici…"></textarea><button class="btn mt3" data-act="sub-send">'+ic('send')+' Soumettre</button></div>';
-  h+='<div class="stack"><h4 class="sec-title">'+(edit?'Soumissions des étudiants':'Mes soumissions')+' ('+subs.length+')</h4>'+
-   subs.map(function(s){return '<div class="box"><div class="sp"><span class="sm" style="font-weight:500">'+esc(s.student_name)+'</span>'+(s.grade?'<span class="grade">'+esc(s.grade)+'</span>':'<span class="xs muted">Non noté</span>')+'</div><p class="sm muted" style="margin-top:8px;white-space:pre-wrap">'+esc(s.text)+'</p>'+(s.feedback?'<p class="retour">Retour : '+esc(s.feedback)+'</p>':'')+(edit?'<button class="btn outline sm mt3" data-act="grade" data-id="'+esc(s.id)+'">Noter</button>':'')+'</div>'}).join('')+
-   (subs.length===0?'<p class="sm muted">Aucune soumission pour le moment.</p>':'')+'</div></div></div>';
-  // Forum
-  h+=msgsPane(base,user,ctx,edit);
-  var posts=ctx.posts||[];
-  h+='<div class="pane" data-pane="forum"'+(ui.tab==='forum'?'':' hidden')+'><div class="stack4"><div class="card box20"><div class="row" style="flex-wrap:nowrap"><input id="forum-input" class="input" placeholder="Posez une question ou partagez une idée…"><button class="btn" data-act="forum-post" style="flex-shrink:0">'+ic('send')+'</button></div></div><div class="stack">'+
-   posts.map(function(p){return '<div class="box"><div class="row" style="align-items:center;gap:8px"><span class="avatar">'+ic('msg','s35')+'</span><span class="sm" style="font-weight:500">'+esc(p.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[p.role]||p.role)+'</span></div><p class="sm" style="margin-top:8px">'+esc(p.text)+'</p></div>'}).join('')+
-   (posts.length===0?'<p class="sm muted">Aucun message. Lancez la discussion !</p>':'')+'</div></div></div>';
   return h+'</div></div>'}
 
 /* ----- administration ----- */
@@ -1167,7 +1199,7 @@ async function render(){
   if(!state.ready){app.innerHTML='<div class="center">Chargement…</div>';return}
   if(CLOUD&&!CLOUD_LIB_OK){app.innerHTML='<div class="center" style="padding:24px;text-align:center">La bibliothèque Supabase n\'a pas pu être chargée (connexion Internet ?). Rechargez la page.</div>';return}
   var key=r.name+(r.code||'');
-  if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.lastRoute=key;sy=0;if(r.name!=='admin')ui.settingsDraft=null}
+  if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.stab={};ui.lastRoute=key;sy=0;if(r.name!=='admin')ui.settingsDraft=null}
   if(r.name==='redirect'){location.hash=r.to;return}
   if(r.name==='login'&&user){location.hash='#/tableau-de-bord';return}
   if((r.name==='course'||r.name==='dash'||r.name==='admin'||r.name==='messages')&&!user){location.hash='#/login';return}
@@ -1233,13 +1265,16 @@ document.addEventListener('click',function(e){
    case 'blk-del':var b2=(ui.ctx.blocks||[]).find(function(b){return b.id===el.getAttribute('data-id')});if(!b2)return;
      if(!confirm('Supprimer cet élément de contenu ?'))return;await S.deleteBlock(b2);toast('Contenu supprimé','ok');render();break;
    case 'blk-save':await saveBlockDialog();break;
-   case 'sub-send':var ta=document.getElementById('sub-text');var tx=(ta.value||'').trim();if(!tx)return;
-     await S.addSub(r.code,tx);toast('Devoir soumis','ok');render();break;
+   case 'sub-send':var sid=el.getAttribute('data-id');var ta=document.querySelector('[data-sub-text="'+sid+'"]');var tx=ta?(ta.value||'').trim():'';if(!tx)return;
+     await S.addSub(r.code,tx,el.getAttribute('data-num'),sid);toast('Devoir soumis','ok');render();break;
+   case 'stab':var sk=el.getAttribute('data-key'),sv=el.getAttribute('data-v');ui.stab=ui.stab||{};ui.stab[sk]=sv;var ai=el.closest('.acc-item');
+     ai.querySelectorAll('.stbtn').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===sv)});
+     ai.querySelectorAll('.spane').forEach(function(p){p.hidden=p.getAttribute('data-v')!==sv});break;
    case 'grade':var sub=(ui.ctx.subs||[]).find(function(s){return String(s.id)===el.getAttribute('data-id')});if(!sub)return;
      if(!canEdit(user,sub.code||sub.course_code))return toast('Accès refusé','ko');
      var g=prompt('Note (ex: 18/20) :');if(g==null)return;var fb=prompt('Commentaire (optionnel) :')||'';
      await S.grade(sub.id,g,fb);toast('Note enregistrée','ok');render();break;
-   case 'forum-post':await postForum();break;
+   case 'forum-post':await postForum(el.getAttribute('data-num'));break;
    case 'user-new':openDialog(null);break;
    case 'pw-gen':if(ui.dialog){var ch='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(10),pw='';crypto.getRandomValues(a);for(var gi=0;gi<10;gi++)pw+=ch[a[gi]%ch.length];ui.dialog.password=pw;renderDialog()}break;
    case 'user-edit':openDialog((ui.ctx.profiles||[]).find(function(u){return u.id===el.getAttribute('data-id')}));break;
@@ -1265,17 +1300,17 @@ document.addEventListener('click',function(e){
    case 'dlg-close':closeDialog();break;
    case 'dlg-save':await saveDialog();break;
   }}catch(err){fail(err)}})()});
-async function sendMessage(el){var user=state.user;var fixed=el.getAttribute('data-fixed')||'';var key=fixed||'_';ui.msgDrafts=ui.msgDrafts||{};var dr=ui.msgDrafts[key]||{};
+async function sendMessage(el){var user=state.user;var fixed=el.getAttribute('data-fixed')||'';var snum=el.getAttribute('data-num')||'';var key=fixed?(fixed+(snum?'|'+snum:'')):'_';ui.msgDrafts=ui.msgDrafts||{};var dr=ui.msgDrafts[key]||{};
   var dest=fixed?'c:'+fixed:(dr.dest||(destOptions(user)[0]||[])[0]);var subject=(dr.subject||'').trim(),body=(dr.body||'').trim();
   if(!dest)return toast('Choisissez les destinataires.','ko');if(!subject)return toast('Ajoutez un objet à votre message.','ko');if(!body)return toast('Écrivez votre message.','ko');
   var scope=dest==='all'?'all':'course';var code=scope==='course'?dest.slice(2):null;
   if(scope==='all'&&user.role!=='admin')return toast("Seul l'administrateur peut écrire à tous les étudiants.",'ko');
   if(scope==='course'&&!canEdit(user,code))return toast('Vous ne pouvez écrire qu\'aux étudiants de vos cours.','ko');
   el.disabled=true;
-  try{await S.addMessage({scope:scope,course_code:code,subject:subject,body:body})}catch(e){el.disabled=false;return fail(e)}
+  try{await S.addMessage({scope:scope,course_code:code,seance_num:snum||null,subject:subject,body:body})}catch(e){el.disabled=false;return fail(e)}
   ui.msgDrafts[key]={dest:dr.dest};toast('Message envoyé','ok');render()}
-async function postForum(){var r=route();var inp=document.getElementById('forum-input');if(!inp)return;var t=inp.value.trim();if(!t)return;
-  try{await S.addForum(r.code,t);render()}catch(e){fail(e)}}
+async function postForum(num){var r=route();var inp=document.querySelector('[data-fin="'+num+'"]');if(!inp)return;var t=inp.value.trim();if(!t)return;
+  try{await S.addForum(r.code,num,t);render()}catch(e){fail(e)}}
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='forum-input'){e.preventDefault();postForum()}if(e.key==='Escape'&&(ui.dialog||ui.blockDlg||ui.courseDlg))closeDialog()});
 document.addEventListener('submit',function(e){
   if(e.target.id!=='login-form')return;e.preventDefault();
