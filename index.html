@@ -342,6 +342,8 @@ thead{background:var(--background-paper)}
 .acc-trig .st{font-family:var(--font-serif);font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--foreground)}
 .acc-head input[type=checkbox]{width:20px;height:20px}
 .acc-body{border-top:1px solid var(--border);padding-top:16px}
+:root{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#6a4ce2;--c6:#ee7fac;--c7:#ec4647}html.dark{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#9887ef;--c6:#e24d8b;--c7:#eb6263}
+.chartgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.chartgrid svg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .gtable th,.gtable td{border-bottom:1px solid var(--border);padding:8px 10px;text-align:center;font-size:13px;vertical-align:middle}.gtable th{font-weight:600;background:var(--muted)}.gin{width:76px;height:34px;text-align:center;padding:0 6px}
 @media print{.top,.bar-demo,.noprint,#toasts,.toast{display:none!important}html,body{background:#fff!important}.py8{padding-top:0!important}.releve{border:none!important;box-shadow:none!important;padding:0!important;background:#fff!important}.releve,.releve *{color:#111!important}.gtable th{background:#eee!important}.gtable tr{break-inside:avoid}h2.serif,h3.serif{break-after:avoid}}
 .stabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 14px;padding-bottom:2px}.stbtn{white-space:nowrap;padding:6px 12px;border-radius:999px;border:1px solid var(--border);font-size:13px;font-weight:500;background:var(--background);color:var(--muted-foreground)}.stbtn.on{background:linear-gradient(135deg,#3F96B4,#2B7A97);color:#fff;border-color:transparent}.stbtn .ct{opacity:.75;margin-left:4px;font-size:12px}.spane .stack6,.spane .stack{margin-top:0}
@@ -501,7 +503,7 @@ function isNewMsg(m){return !!state.user&&m.sender_id!==state.user.id&&new Date(
 function unreadCount(){return (state.msgs||[]).filter(isNewMsg).length}
 function updateBadge(){var b=document.getElementById('nb-msg');if(!b)return;var n=unreadCount();b.textContent=n>9?'9+':String(n);b.hidden=!n}
 async function refreshMsgs(){if(!state.user)return;try{state.msgs=await S.messages()}catch(e){state.msgs=[]}updateBadge()}
-function destOptions(user){var o=[];if(user.role==='admin')o.push(['all','Tous les étudiants (tous les cours)']);
+function destOptions(user){var o=[];if(user.role==='admin'){o.push(['all','Tous les étudiants (tous les cours)']);o.push(['t:all','Tous les enseignants']);(ui.tlist||[]).forEach(function(t){o.push(['t:u:'+t.id,'Enseignant : '+(t.name||t.email)])})}
   allCourses().filter(function(c){return canEdit(user,c.code)}).forEach(function(c){o.push(['c:'+c.code,c.code+' — '+c.title])});return o}
 function composerHTML(user,fixed,num){
   if(!(user.role==='admin'||user.role==='enseignant'))return '';
@@ -511,11 +513,12 @@ function composerHTML(user,fixed,num){
   return '<div class="card box20 composer"><h4 style="font-weight:600">'+ic('mail')+' Nouveau message</h4><div class="stack mt3">'+
    (fixed?'<p class="hint">Destinataires : les étudiants inscrits à ce cours (message lié à la séance '+esc(num||'')+').</p>':'<div class="field"><label class="lbl">Destinataires</label><select class="select" data-m="dest" data-mk="'+esc(key)+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(dest===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>')+
    '<div class="field"><label class="lbl">Objet</label><input class="input" data-m="subject" data-mk="'+esc(key)+'" value="'+esc(dr.subject||'')+'" placeholder="ex. Changement d’horaire de la séance 4"></div>'+
-   '<div class="field"><label class="lbl">Message</label><textarea class="textarea" rows="5" data-m="body" data-mk="'+esc(key)+'" placeholder="Écrivez votre message aux étudiants…">'+esc(dr.body||'')+'</textarea></div>'+
+   '<div class="field"><label class="lbl">Message</label><textarea class="textarea" rows="5" data-m="body" data-mk="'+esc(key)+'" placeholder="Écrivez votre message…">'+esc(dr.body||'')+'</textarea></div>'+
+   (user.role==='admin'&&!fixed?'<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-m="email" data-mk="'+esc(key)+'"'+(dr.email===false?'':' checked')+'><span class="sm">Envoyer aussi par courriel (quand les destinataires sont des enseignants)</span></label>':'')+
    '<div><button class="btn" data-act="msg-send"'+(fixed?' data-fixed="'+esc(fixed)+'"'+(num?' data-num="'+esc(num)+'"':''):'')+'>'+ic('send')+' Envoyer</button></div></div></div>'}
-function msgTarget(m){if(m.scope==='all')return 'Tous les étudiants';var c=getCourse(m.course_code);return c?c.title:m.course_code}
+function msgTarget(m){if(m.scope==='all')return 'Tous les étudiants';if(m.scope==='teachers')return m.recipient_id?('Enseignant : '+(m.recipient_name||'')):(m.course_code?'Enseignants de '+m.course_code:'Tous les enseignants');var c=getCourse(m.course_code);return c?c.title:m.course_code}
 function msgListHTML(list,user,filter){
-  var l=(list||[]).filter(function(m){if(!filter||filter==='tous')return true;if(filter==='all')return m.scope==='all';return m.scope==='course'&&('c:'+m.course_code)===filter});
+  var l=(list||[]).filter(function(m){if(!filter||filter==='tous')return true;if(filter==='all')return m.scope==='all';if(filter==='teachers')return m.scope==='teachers';return m.scope==='course'&&('c:'+m.course_code)===filter});
   if(!l.length)return '<p class="sm muted">Aucun message pour le moment.</p>';
   return l.map(function(m){var tgt=msgTarget(m);var isNew=isNewMsg(m);var can=user.role==='admin'||m.sender_id===user.id;
     var share=waShare('*'+(m.subject||'Message')+'*\n'+m.body+'\n— '+m.sender_name+' · '+tgt+' (Makandal)');
@@ -532,12 +535,12 @@ function msgPreviewHTML(list,user){
 function viewMessages(user,ctx){
   var list=ctx.msgs||[];var f=ui.msgFilter||'tous';
   var courses=allCourses().filter(function(c){return enrolled(user,c.code)});
-  var intro=user.role==='admin'?"Envoyez une annonce à tous les étudiants ou à un cours précis.":user.role==='enseignant'?"Écrivez aux étudiants de vos cours.":"Annonces de l'administration et de vos enseignants.";
+  var intro=user.role==='admin'?"Écrivez aux étudiants (tous ou d'un cours) ou aux enseignants, avec copie par courriel.":user.role==='enseignant'?"Écrivez aux étudiants de vos cours.":"Annonces de l'administration et de vos enseignants.";
   var h='<div class="wrap6 py8"><a class="back" href="#/tableau-de-bord">'+ic('left')+' Mon espace</a><h1 class="serif" style="font-size:30px;font-weight:600;margin:12px 0 4px">Messages</h1><p class="muted sm">'+intro+'</p>';
   if(ctx.msgErr)h+='<div class="warnbox mt4">'+esc(ctx.msgErr)+'</div>';
   if(user.role!=='etudiant')h+='<div class="mt6">'+composerHTML(user,'')+'</div>';
   h+='<div class="toolbar"><h2 class="h2i" style="margin-top:0">'+ic('mail','s6')+' Boîte de réception ('+list.length+')</h2><select class="select" id="msg-filter" style="width:260px" aria-label="Filtrer">'+
-   '<option value="tous">Tous les messages</option><option value="all"'+(f==='all'?' selected':'')+'>Annonces générales</option>'+courses.map(function(c){return '<option value="c:'+esc(c.code)+'"'+(f==='c:'+c.code?' selected':'')+'>'+esc(c.code)+' — '+esc(c.title)+'</option>'}).join('')+'</select></div>'+
+   '<option value="tous">Tous les messages</option><option value="all"'+(f==='all'?' selected':'')+'>Annonces générales</option>'+(user.role!=='etudiant'?'<option value="teachers"'+(f==='teachers'?' selected':'')+'>Messages aux enseignants</option>':'')+courses.map(function(c){return '<option value="c:'+esc(c.code)+'"'+(f==='c:'+c.code?' selected':'')+'>'+esc(c.code)+' — '+esc(c.title)+'</option>'}).join('')+'</select></div>'+
    '<div class="stack mt4" id="msg-list">'+msgListHTML(list,user,f)+'</div></div>';
   return h}
 function msgsPane(base,user,ctx,edit){
@@ -670,26 +673,33 @@ var Local=(function(){
     subs:async function(code){var u=cur();var ed=u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(code)>=0);
       return D().subs.filter(function(s){return s.code===code&&(ed||s.user_id===u.id)}).sort(function(a,b){return a.created_at<b.created_at?1:-1})},
     addSub:async function(code,text,num,bid){var u=cur();D().subs.push({id:uid(),code:code,seance_num:num||null,block_id:bid||null,user_id:u.id,student_name:u.name,text:text,grade:null,feedback:'',created_at:new Date().toISOString()});saveDB(D())},
+    sendEmail:async function(){throw new Error('nomail')},
+    seanceLog:async function(code){return clone((D().sl||[]).filter(function(x){return x.course_code===code}))},
+    saveSL:async function(r){D().sl=D().sl||[];var ex=D().sl.find(function(x){return x.course_code===r.course_code&&x.seance_num===r.seance_num});if(ex)Object.assign(ex,r);else D().sl.push(Object.assign({id:uid(),created_at:new Date().toISOString()},r));saveDB(D())},
+    clearSL:async function(code,num){D().sl=(D().sl||[]).filter(function(x){return !(x.course_code===code&&x.seance_num===num)});saveDB(D())},
     cgrades:async function(codes){var u=cur();D().cg=D().cg||[];return D().cg.filter(function(g){return (!codes||codes.indexOf(g.course_code)>=0)&&(u.role!=='etudiant'||g.student_id===u.id)}).map(clone)},
     saveCG:async function(rows){D().cg=D().cg||[];var now=new Date().toISOString();rows.forEach(function(r){var ex=D().cg.find(function(g){return g.eval_id===r.eval_id&&g.student_id===r.student_id});
       if(ex)Object.assign(ex,r,{updated_at:now});else D().cg.push(Object.assign({id:uid(),created_at:now,updated_at:now},r))});saveDB(D())},
     updateEval:async function(code,eid,meta){(D().cg||[]).forEach(function(g){if(g.course_code===code&&g.eval_id===eid)Object.assign(g,meta)});saveDB(D())},
     deleteEval:async function(code,eid){D().cg=(D().cg||[]).filter(function(g){return !(g.course_code===code&&g.eval_id===eid)});saveDB(D())},
-    reportData:async function(from,to){var f=new Date(from).getTime(),t=new Date(to).getTime();var inR=function(x){var v=new Date(x).getTime();return v>=f&&v<t};var d=D();
+    reportData:async function(from,to,fromD,toD){var f=new Date(from).getTime(),t=new Date(to).getTime();var inR=function(x){var v=new Date(x).getTime();return v>=f&&v<t};var d=D();
       return {blocks:d.blocks.filter(function(b){return b.created_at&&inR(b.created_at)}).map(function(b){return {course_code:b.course_code,kind:b.kind,created_at:b.created_at}}),
         lives:d.blocks.filter(function(b){return (b.kind==='live'||b.kind==='whatsapp')&&b.starts_at&&inR(b.starts_at)}).map(function(b){return {course_code:b.course_code,kind:b.kind,starts_at:b.starts_at}}),
         subs:d.subs.filter(function(x){return inR(x.created_at)}).map(function(x){return {course_code:x.code,grade:x.grade,created_at:x.created_at}}),
         posts:d.forum.filter(function(x){return inR(x.created_at)}).map(function(x){return {course_code:x.code}}),
         msgs:(d.msgs||[]).filter(function(x){return inR(x.created_at)}).map(function(x){return {scope:x.scope,course_code:x.course_code}}),
-        grades:(d.cg||[]).filter(function(g){return g.score!=null&&inR(g.updated_at||g.created_at)}).map(function(g){return {course_code:g.course_code}})}},
+        grades:(d.cg||[]).filter(function(g){return g.score!=null&&inR(g.updated_at||g.created_at)}).map(function(g){return {course_code:g.course_code}}),
+        done:(d.sl||[]).filter(function(x){return x.held_on>=fromD&&x.held_on<toD}).map(clone)}},
     grade:async function(id,grade,fb){var s=D().subs.find(function(x){return x.id===id});if(!s)throw new Error('Soumission introuvable');s.grade=grade;s.feedback=fb;saveDB(D())},
     messages:async function(code){var u=cur();return D().msgs.filter(function(m){
         if(code)return m.scope==='course'&&m.course_code===code&&(u.role==='admin'||(u.course_codes||[]).indexOf(code)>=0);
+        if(m.scope==='teachers')return u.role==='admin'||(u.role==='enseignant'&&(!m.recipient_id||m.recipient_id===u.id)&&(!m.course_code||(u.course_codes||[]).indexOf(m.course_code)>=0));
         return m.scope==='all'||u.role==='admin'||(u.course_codes||[]).indexOf(m.course_code)>=0}).slice().sort(function(a,b){return a.created_at<b.created_at?1:-1})},
     addMessage:async function(m){var u=cur();
       if(m.scope==='all'&&u.role!=='admin')throw new Error("Seul l'administrateur peut écrire à tous les étudiants.");
+      if(m.scope==='teachers'&&u.role!=='admin')throw new Error("Seul l'administrateur peut écrire aux enseignants.");
       if(m.scope==='course'&&!(u.role==='admin'||(u.role==='enseignant'&&(u.course_codes||[]).indexOf(m.course_code)>=0)))throw new Error("Vous ne pouvez écrire qu'aux étudiants de vos cours.");
-      D().msgs.push({id:uid(),scope:m.scope,seance_num:m.seance_num||null,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_id:u.id,sender_name:u.name||u.email,sender_role:u.role,created_at:new Date().toISOString()});saveDB(D())},
+      D().msgs.push({id:uid(),scope:m.scope,recipient_id:m.recipient_id||null,recipient_name:m.recipient_name||null,seance_num:m.seance_num||null,course_code:m.scope==='all'?null:(m.course_code||null),subject:m.subject,body:m.body,sender_id:u.id,sender_name:u.name||u.email,sender_role:u.role,created_at:new Date().toISOString()});saveDB(D())},
     deleteMessage:async function(id){var u=cur();var m=D().msgs.find(function(x){return x.id===id});if(!m)return;if(u.role!=='admin'&&m.sender_id!==u.id)throw new Error('Accès refusé');D().msgs=D().msgs.filter(function(x){return x.id!==id});saveDB(D())}
   }})();
 
@@ -768,28 +778,34 @@ var Cloud=(function(){
     addForum:async function(code,num,text){var me=state.user;try{await q(C().from('forum_posts').insert({course_code:code,seance_num:num,author_name:me.name,role:me.role,text:text}))}catch(e){throw new Error(/seance_num|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
     subs:async function(code){return await q(C().from('submissions').select('*').eq('course_code',code).order('created_at',{ascending:false}))},
     addSub:async function(code,text,num,bid){var me=state.user;try{await q(C().from('submissions').insert({course_code:code,seance_num:num||null,block_id:bid||null,student_name:me.name,text:text}))}catch(e){throw new Error(/seance_num|block_id|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
+    sendEmail:async function(p){var r=await C().functions.invoke('send-email',{body:p});if(r.error){var m=r.error.message||'';try{var cx=r.error.context;if(cx&&cx.json){var j=await cx.json();m=j.error||m}}catch(e){}throw new Error(m||'Envoi impossible')}return r.data},
+    seanceLog:async function(code){try{return await q(C().from('seance_log').select('*').eq('course_code',code))}catch(e){throw slErr(e)}},
+    saveSL:async function(r){try{await q(C().from('seance_log').upsert(r,{onConflict:'course_code,seance_num'}))}catch(e){throw slErr(e)}},
+    clearSL:async function(code,num){try{await q(C().from('seance_log').delete().eq('course_code',code).eq('seance_num',num))}catch(e){throw slErr(e)}},
     cgrades:async function(codes){var qq=C().from('course_grades').select('*');if(codes)qq=qq.in('course_code',codes);try{return await q(qq)}catch(e){throw cgErr(e)}},
     saveCG:async function(rows){var now=new Date().toISOString();try{await q(C().from('course_grades').upsert(rows.map(function(r){return Object.assign({},r,{updated_at:now})}),{onConflict:'eval_id,student_id'}))}catch(e){throw cgErr(e)}},
     updateEval:async function(code,eid,meta){try{await q(C().from('course_grades').update(meta).eq('course_code',code).eq('eval_id',eid))}catch(e){throw cgErr(e)}},
     deleteEval:async function(code,eid){try{await q(C().from('course_grades').delete().eq('course_code',code).eq('eval_id',eid))}catch(e){throw cgErr(e)}},
-    reportData:async function(from,to){var opt=async function(p){try{return await q(p)}catch(e){return []}};
+    reportData:async function(from,to,fromD,toD){var opt=async function(p){try{return await q(p)}catch(e){return []}};
       var blocks=await q(C().from('blocks').select('course_code,kind,created_at').gte('created_at',from).lt('created_at',to));
       var lives=await q(C().from('blocks').select('course_code,kind,starts_at').in('kind',['live','whatsapp']).gte('starts_at',from).lt('starts_at',to));
       var subs=await q(C().from('submissions').select('course_code,grade,created_at').gte('created_at',from).lt('created_at',to));
       var posts=await q(C().from('forum_posts').select('course_code').gte('created_at',from).lt('created_at',to));
       var msgs=await opt(C().from('messages').select('scope,course_code').gte('created_at',from).lt('created_at',to));
       var grades=await opt(C().from('course_grades').select('course_code').not('score','is',null).gte('updated_at',from).lt('updated_at',to));
-      return {blocks:blocks,lives:lives,subs:subs,posts:posts,msgs:msgs,grades:grades}},
+      var done=await opt(C().from('seance_log').select('*').gte('held_on',fromD).lt('held_on',toD));
+      return {blocks:blocks,lives:lives,subs:subs,posts:posts,msgs:msgs,grades:grades,done:done}},
     grade:async function(id,grade,fb){await q(C().from('submissions').update({grade:grade,feedback:fb}).eq('id',id))},
     messages:async function(code){
       try{var qq=C().from('messages').select('*').order('created_at',{ascending:false}).limit(100);if(code)qq=qq.eq('scope','course').eq('course_code',code);return await q(qq)}
       catch(e){throw new Error(/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
     addMessage:async function(m){var me=state.user;
-      try{await q(C().from('messages').insert({scope:m.scope,seance_num:m.seance_num||null,course_code:m.scope==='course'?m.course_code:null,subject:m.subject,body:m.body,sender_name:me.name||me.email,sender_role:me.role}))}
-      catch(e){throw new Error(/seance_num/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit d'envoyer ce message à ces destinataires.":/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
+      try{await q(C().from('messages').insert({scope:m.scope,recipient_id:m.recipient_id||null,recipient_name:m.recipient_name||null,seance_num:m.seance_num||null,course_code:m.scope==='all'?null:(m.course_code||null),subject:m.subject,body:m.body,sender_name:me.name||me.email,sender_role:me.role}))}
+      catch(e){throw new Error(/recipient_(id|name)/i.test(e.message)?"Base à mettre à jour : exécutez supabase_messages_enseignants.sql (SQL Editor de Supabase).":/seance_num/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit d'envoyer ce message à ces destinataires.":/messages|schema cache|does not exist/i.test(e.message)?"Messagerie non installée : exécutez le fichier supabase_messagerie.sql (SQL Editor de Supabase).":e.message)}},
     deleteMessage:async function(id){await q(C().from('messages').delete().eq('id',id))}
   }})();
 
+function slErr(e){return new Error(/seance_log|schema cache|does not exist/i.test(e.message)?"Suivi des séances non installé : exécutez le fichier supabase_suivi.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit de modifier le suivi de ce cours.":e.message)}
 function cgErr(e){return new Error(/course_grades|schema cache|does not exist/i.test(e.message)?"Carnet de notes non installé : exécutez le fichier supabase_notes.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit de modifier les notes de ce cours.":e.message)}
 var S=CLOUD&&CLOUD_LIB_OK?Cloud:Local;
 
@@ -811,6 +827,7 @@ function route(){var h=(location.hash||'#/').replace(/^#/,'')||'/';var p=h.split
   if(p==='/messages')return{name:'messages'};
   if(p==='/notes')return{name:'notes'};
   if(p==='/rapport')return{name:'rapport'};
+  var mc=p.match(/^\/classe\/(.+)$/);if(mc)return{name:'classe',code:decodeURIComponent(mc[1])};
   var mn=p.match(/^\/notes\/(.+)$/);if(mn)return{name:'carnet',code:decodeURIComponent(mn[1])};
   var mr=p.match(/^\/releve\/(.+)$/);if(mr)return{name:'releve',code:decodeURIComponent(mr[1])};
   var m=p.match(/^\/cours\/(.+)$/);if(m)return{name:'course',code:decodeURIComponent(m[1])};
@@ -965,7 +982,8 @@ function seanceBody(s,code,ctx,user,firstNum,base){
   var orphan=(num===firstNum)?subs.filter(function(x){return !x.block_id||(ctx.blocks||[]).every(function(b){return b.id!==x.block_id})}):[];
   var nsub=devs.reduce(function(n,b){return n+mySubs(b).length},0)+orphan.length;
   var cur=(ui.stab||{})[key]||'contenus';
-  var tabs=[['contenus','Contenus',cont.length],['live','En direct',lives.length],['wa','WhatsApp',was.length],['devoirs','Devoirs',devs.length],['msgs','Messages',cm.length],['forum','Forum',posts.length]];
+  var sl=(ctx.slog||[]).find(function(x){return x.seance_num===num});
+  var tabs=[['contenus','Contenus',cont.length],['live','En direct',lives.length],['wa','WhatsApp',was.length],['devoirs','Devoirs',devs.length],['msgs','Messages',cm.length],['forum','Forum',posts.length],['suivi','Suivi',sl?'✓':0]];
   var h='<p>'+esc(s.desc)+'</p><div class="chips">'+(s.lectures||[]).map(function(l){return '<span class="chip">'+ic('file','s35')+' '+esc(l.label)+'</span>'}).join('')+(s.youtube?'<span class="chip vid">'+ic('play','s35')+' Vidéo</span>':'')+'</div>';
   h+='<div class="stabs" role="tablist">'+tabs.map(function(t){return '<button class="stbtn'+(cur===t[0]?' on':'')+'" data-act="stab" data-key="'+esc(key)+'" data-v="'+t[0]+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   var pane=function(v,inner){return '<div class="spane" data-v="'+v+'"'+(cur===v?'':' hidden')+'>'+inner+'</div>'};
@@ -1007,6 +1025,12 @@ function seanceBody(s,code,ctx,user,firstNum,base){
   var f='<div class="stack4"><div class="card box20"><div class="row" style="flex-wrap:nowrap"><input class="input" data-fin="'+esc(num)+'" placeholder="Posez une question ou partagez une idée sur cette séance…"><button class="btn" data-act="forum-post" data-num="'+esc(num)+'" style="flex-shrink:0">'+ic('send')+'</button></div></div><div class="stack">'+
    posts.map(function(p){return '<div class="box"><div class="row" style="align-items:center;gap:8px"><span class="avatar">'+ic('msg','s35')+'</span><span class="sm" style="font-weight:500">'+esc(p.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[p.role]||p.role)+'</span></div><p class="sm" style="margin-top:8px">'+esc(p.text)+'</p></div>'}).join('')+(posts.length?'':'<p class="sm muted">Aucun message. Lancez la discussion !</p>')+'</div></div>';
   h+=pane('forum',f);
+  var sv='<div class="stack6">'+(ctx.slogErr?'<div class="warnbox">'+esc(ctx.slogErr)+'</div>':'');
+  if(sl){sv+='<div class="blk" style="padding:18px;border-left:4px solid var(--sage)"><div class="bt">'+ic('check')+' Séance terminée</div><div class="bb">Dispensée le <b>'+esc(fmtDay(sl.held_on))+'</b>'+(sl.hours?' · durée : '+esc(fmtN(sl.hours))+' h':'')+(sl.teacher_name?' · '+esc(sl.teacher_name):'')+'</div>'+(sl.note?'<div class="bb" style="white-space:pre-wrap">'+esc(sl.note)+'</div>':'')+
+      (edit?'<div class="row mt3"><button class="btn outline sm" data-act="sl-clear" data-num="'+esc(num)+'">Rouvrir la séance</button></div>':'')+'</div>'}
+  else sv+='<p class="sm muted">Cette séance n\'est pas encore marquée comme terminée.</p>';
+  if(edit&&!sl)sv+='<div class="card box20"><h4 style="font-weight:600">'+ic('check')+' Marquer cette séance comme terminée</h4><div class="grid mt3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px"><div class="field"><label class="lbl">Date de la séance</label><input type="date" class="input" id="sl-date-'+esc(num)+'" value="'+esc(ymd(new Date()))+'"></div><div class="field"><label class="lbl">Durée (heures)</label><input class="input" id="sl-hours-'+esc(num)+'" inputmode="decimal" placeholder="ex. 3"></div></div><div class="field mt3"><label class="lbl">Note (facultatif)</label><textarea class="textarea" rows="2" id="sl-note-'+esc(num)+'" placeholder="Contenu abordé, absences, remarques…"></textarea></div><button class="btn mt3" data-act="sl-save" data-num="'+esc(num)+'">'+ic('check')+' Marquer comme terminée</button></div>';
+  h+=pane('suivi',sv+'</div>');
   return h}
 
 function viewCourse(user,code,ctx){
@@ -1042,7 +1066,7 @@ function viewCourse(user,code,ctx){
     h+='<div class="acc">'+seances.map(function(s){var key=code+'|'+s.num;var nb=(ctx.blocks||[]).filter(function(b){return b.seance_num===s.num}).length;
       return '<div class="acc-item'+(ui.open[key]?' open':'')+'" data-key="'+esc(key)+'"><div class="acc-head">'+
       (isStu?'<input type="checkbox" data-act="seance-check" data-num="'+esc(s.num)+'"'+(completed.indexOf(s.num)>=0?' checked':'')+'>':'')+
-      '<button class="acc-trig" data-act="acc"><span class="l"><span class="num">Séance '+esc(s.num)+'</span><span class="st">'+esc(s.titre)+'</span>'+(nb?'<span class="tag">'+nb+' élément'+(nb>1?'s':'')+'</span>':'')+'</span>'+ic('chev')+'</button></div>'+
+      '<button class="acc-trig" data-act="acc"><span class="l"><span class="num">Séance '+esc(s.num)+'</span><span class="st">'+esc(s.titre)+'</span>'+(nb?'<span class="tag">'+nb+' élément'+(nb>1?'s':'')+'</span>':'')+((ctx.slog||[]).some(function(x){return x.seance_num===s.num})?'<span class="tag now">Terminée</span>':'')+'</span>'+ic('chev')+'</button></div>'+
       '<div class="acc-body">'+seanceBody(s,code,ctx,user,firstNum,base)+'</div></div>'}).join('')+'</div>';
   }
   return h+'</div></div>'}
@@ -1098,7 +1122,7 @@ function viewNotes(user,ctx){
     return h+'</div>'+releveHTML(user,ctx.rel||[],user,false)}
   var courses=allCourses().filter(function(c){return canEdit(user,c.code)});
   h+='<h1 class="serif" style="font-size:30px;font-weight:600;margin:12px 0 4px">Notes et relevés</h1><p class="muted sm">'+(user.role==='admin'?'Ouvrez le carnet de notes d’un cours ou générez le relevé de notes d’un étudiant (tous cours confondus).':'Saisissez les notes de vos cours et générez le relevé de vos étudiants.')+'</p>';
-  h+='<h2 class="h2i mt6">'+ic('book','s6')+' Carnets de notes par cours</h2><div class="stack mt4">'+(courses.length?courses.map(function(c){return '<a class="box" href="#/notes/'+encodeURIComponent(c.code)+'" style="display:block"><div class="sp"><div><div style="font-weight:600">'+esc(c.title)+'</div><div class="hint">'+esc(c.code)+' · '+esc(c.year)+'</div></div>'+ic('right')+'</div></a>'}).join(''):'<p class="sm muted">Aucun cours ne vous est assigné.</p>')+'</div>';
+  h+='<h2 class="h2i mt6">'+ic('book','s6')+' Carnets de notes par cours</h2><div class="stack mt4">'+(courses.length?courses.map(function(c){return '<div class="box"><div class="sp" style="flex-wrap:wrap;gap:10px"><div><div style="font-weight:600">'+esc(c.title)+'</div><div class="hint">'+esc(c.code)+' · '+esc(c.year)+'</div></div><div class="row"><a class="btn outline sm" href="#/notes/'+encodeURIComponent(c.code)+'">'+ic('book')+' Carnet de notes</a><a class="btn outline sm" href="#/classe/'+encodeURIComponent(c.code)+'">'+ic('file')+' Relevé de la classe</a></div></div></div>'}).join(''):'<p class="sm muted">Aucun cours ne vous est assigné.</p>')+'</div>';
   var studs=(ctx.profiles||[]).filter(function(u){return user.role==='admin'||(u.course_codes||[]).some(function(c){return (user.course_codes||[]).indexOf(c)>=0})});
   h+='<h2 class="h2i mt6">'+ic('file','s6')+' Relevé de notes d’un étudiant</h2><div class="card box20 mt4"><div class="field"><label class="lbl">Étudiant</label><select class="select" id="rel-student"><option value="">Choisir un étudiant…</option>'+studs.map(function(u){return '<option value="'+esc(u.id)+'">'+esc(u.name||u.email)+'</option>'}).join('')+'</select></div><p class="hint" style="margin-top:8px">Le relevé s’ouvre dans la page : utilisez « Imprimer / PDF » pour l’enregistrer ou l’imprimer.</p></div>';
   return h+'</div>'}
@@ -1107,6 +1131,7 @@ function viewCarnet(user,code,ctx){var c=getCourse(code);if(!c)return '<div clas
   var studs=ctx.profiles||[];var cg=ctx.cg||[];var evs=evalsOf(cg);
   var h='<div class="wrap6 py8"><a class="back" href="#/cours/'+encodeURIComponent(code)+'">'+ic('left')+' Retour au cours</a><h1 class="serif" style="font-size:28px;font-weight:600;margin:12px 0 4px">Carnet de notes</h1><p class="muted sm">'+esc(c.code)+' — '+esc(c.title)+'</p>';
   if(ctx.err)h+='<div class="warnbox mt4">'+esc(ctx.err)+'</div>';
+  h+='<div class="row mt4"><a class="btn outline sm" href="#/classe/'+encodeURIComponent(code)+'">'+ic('file')+' Relevé de la classe</a></div>';
   h+='<div class="card box20 mt6"><h4 style="font-weight:600">'+ic('plus')+' Nouvelle évaluation</h4><div class="grid mt3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">'+
    '<div class="field"><label class="lbl">Nom</label><input class="input" id="ne-label" placeholder="ex. Examen de mi-session"></div>'+
    '<div class="field"><label class="lbl">Note maximale</label><input class="input" id="ne-max" inputmode="decimal" value="20"></div>'+
@@ -1139,24 +1164,100 @@ function viewReleve(user,ctx){
   if(!ctx.stu)return '<div class="wrap6 py8"><a class="back" href="#/notes">'+ic('left')+' Notes et relevés</a><p class="mt4 muted">Étudiant introuvable ou hors de vos cours.</p></div>';
   return (ctx.err?'<div class="wrap6 mt4"><div class="warnbox">'+esc(ctx.err)+'</div></div>':'')+releveHTML(ctx.stu,ctx.rel||[],user,true)}
 
-function viewRapport(ctx){var mo=ctx.mo;var rd=ctx.rd;var now=Date.now();var cs=getSettings();
-  var h='<div class="wrap6 py8"><div class="noprint"><a class="back" href="#/tableau-de-bord">'+ic('left')+' Mon espace</a></div><div class="sp noprint mt3" style="flex-wrap:wrap;gap:12px;align-items:flex-end"><div><h1 class="serif" style="font-size:30px;font-weight:600">Rapport mensuel des cours</h1><p class="muted sm">Activité de chaque cours pendant le mois choisi.</p></div><div class="row" style="align-items:flex-end;gap:10px"><div class="field"><label class="lbl">Mois</label><input type="month" class="input" id="rp-month" value="'+esc(mo)+'"></div><button class="btn" data-act="print">'+ic('file')+' Imprimer / PDF</button></div></div>';
+function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function fmtDay(ds){try{var p=String(ds).split('-');return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return ds}}
+function sessList(){var y=new Date().getFullYear();var o=[];for(var k=y+1;k>=y-3;k--){o.push([k+'-E','Été '+k+' (mai – août)']);o.push([k+'-A','Automne '+k+' (sept. – déc.)']);o.push([k+'-H','Hiver '+k+' (janv. – avr.)'])}
+  return o.sort(function(a,b){var ra=a[0].split('-'),rb=b[0].split('-');var oa=+ra[0]*10+({H:1,E:2,A:3}[ra[1]]),ob=+rb[0]*10+({H:1,E:2,A:3}[rb[1]]);return ob-oa})}
+function defaultSess(){var d=new Date(),m=d.getMonth()+1,y=d.getFullYear();return y+'-'+(m<=4?'H':m<=8?'E':'A')}
+function rpPeriod(){var rp=ui.rp=ui.rp||{};var mode=rp.mode||'mois';var a,b,label;
+  if(mode==='mois'){var mo=rp.month||curMonth();var p=mo.split('-');a=new Date(+p[0],+p[1]-1,1);b=new Date(+p[0],+p[1],1);label=monthLabel(mo)}
+  else if(mode==='session'){var ss=rp.sess||defaultSess();var q=ss.split('-');var y=+q[0],k=q[1];a=k==='H'?new Date(y,0,1):k==='E'?new Date(y,4,1):new Date(y,8,1);b=k==='H'?new Date(y,4,1):k==='E'?new Date(y,8,1):new Date(y+1,0,1);
+    label=(sessList().find(function(x){return x[0]===ss})||[0,ss])[1]}
+  else{var f=rp.from||ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1)),t=rp.to||ymd(new Date());var pf=f.split('-'),pt=t.split('-');a=new Date(+pf[0],+pf[1]-1,+pf[2]);b=new Date(+pt[0],+pt[1]-1,+pt[2]+1);label='Du '+fmtDay(f)+' au '+fmtDay(t)}
+  return {mode:mode,from:a.toISOString(),to:b.toISOString(),fromD:ymd(a),toD:ymd(b),label:label,vals:{month:rp.month||curMonth(),sess:rp.sess||defaultSess(),from:rp.from||ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1)),to:rp.to||ymd(new Date())}}}
+async function slSave(code,num){var d=document.getElementById('sl-date-'+num).value;var hv=numIn(document.getElementById('sl-hours-'+num).value);var note=(document.getElementById('sl-note-'+num).value||'').trim();
+  if(!d)return toast('Indiquez la date de la séance.','ko');if(isNaN(hv)||(hv!=null&&hv<=0))return toast('La durée doit être un nombre positif.','ko');
+  var u=state.user;var c=getCourse(code)||{};var tn=u.role==='enseignant'?(u.name||u.email):(c.prof||u.name||u.email);
+  await S.saveSL({course_code:code,seance_num:num,held_on:d,hours:hv,note:note,teacher_name:tn});toast('Séance marquée comme terminée','ok');render()}
+
+function viewClasse(user,code,ctx){var c=getCourse(code);if(!c)return '<div class="center">Cours introuvable</div>';var cs=getSettings();var today=new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'});
+  var studs=ctx.profiles||[];var cg=ctx.cg||[];var evs=evalsOf(cg);var subs=ctx.subs||[];var bl=ctx.blocks||[];
+  var devs=bl.filter(function(b){return b.kind==='devoir'&&subs.some(function(x){return x.block_id===b.id&&parseScore(x.grade)})});
+  var rows=studs.map(function(u){var items=itemsFor(code,u.id,cg,subs,bl);return {u:u,items:items,avg:courseAvg(items)}});
+  var avs=rows.filter(function(r){return r.avg!=null}).map(function(r){return r.avg});
+  var mean=avs.length?avs.reduce(function(a,b){return a+b},0)/avs.length:null;
+  var colAvg=function(vals){var v=vals.filter(function(x){return x!=null});return v.length?v.reduce(function(a,b){return a+b},0)/v.length:null};
+  var h='<div class="wrap6 py8"><div class="noprint"><a class="back" href="#/notes">'+ic('left')+' Notes et relevés</a></div><div class="noprint row mt3" style="justify-content:flex-end"><button class="btn" data-act="print">'+ic('file')+' Imprimer / PDF</button></div>'+
+   '<div class="paper releve mt3" style="padding:28px"><div class="sp" style="align-items:flex-start;flex-wrap:wrap;gap:12px"><div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">'+esc(cs.brand_name)+' · '+esc(cs.brand_tag)+'</div><h1 class="serif" style="font-size:26px;font-weight:600;margin-top:4px">Relevé de notes de la classe</h1></div><div class="sm muted" style="text-align:right">Émis le '+esc(today)+'</div></div>'+
+   '<div class="mt4 sm"><div><b>Cours :</b> '+esc(c.code)+' — '+esc(c.title)+'</div><div><b>Enseignant :</b> '+esc(c.prof||'—')+'</div><div><b>Étudiants inscrits :</b> '+studs.length+'</div></div>';
+  if(!studs.length)return h+'<p class="sm muted mt6">Aucun étudiant inscrit.</p></div></div>';
+  h+='<div class="mt6" style="overflow-x:auto"><table class="gtable"><thead><tr><th style="text-align:left">Étudiant</th>'+evs.map(function(e){return '<th>'+esc(e.label)+'<div class="xs muted" style="font-weight:400">/ '+fmtN(e.max)+(e.weight?' · '+fmtN(e.weight)+' %':'')+'</div></th>'}).join('')+devs.map(function(b){return '<th>'+esc(b.title||'Devoir')+'<div class="xs muted" style="font-weight:400">Devoir</div></th>'}).join('')+'<th>Moyenne</th></tr></thead><tbody>'+
+   rows.map(function(r){return '<tr><td style="text-align:left;white-space:nowrap">'+esc(r.u.name||r.u.email)+'</td>'+evs.map(function(e){var ex=cg.find(function(g){return g.eval_id===e.id&&g.student_id===r.u.id});return '<td>'+(ex&&ex.score!=null?fmtN(+ex.score):'—')+'</td>'}).join('')+devs.map(function(b){var x=subs.find(function(y){return y.block_id===b.id&&y.user_id===r.u.id});var p=x?parseScore(x.grade):null;return '<td>'+(p?fmtN(p.score)+' / '+fmtN(p.max):'—')+'</td>'}).join('')+'<td style="font-weight:600">'+(r.avg==null?'—':fmtN(r.avg)+' %')+'</td></tr>'}).join('')+
+   '<tr style="font-weight:700"><td style="text-align:left">Moyenne de la classe</td>'+evs.map(function(e){var m=colAvg(cg.filter(function(g){return g.eval_id===e.id&&g.score!=null}).map(function(g){return +g.score/e.max*100}));return '<td>'+(m==null?'—':fmtN(m)+' %')+'</td>'}).join('')+devs.map(function(b){var m=colAvg(subs.filter(function(x){return x.block_id===b.id}).map(function(x){var p=parseScore(x.grade);return p?p.score/p.max*100:null}));return '<td>'+(m==null?'—':fmtN(m)+' %')+'</td>'}).join('')+'<td>'+(mean==null?'—':fmtN(mean)+' %')+'</td></tr></tbody></table></div>';
+  if(avs.length){var pass=avs.filter(function(a){return a>=60}).length;h+='<div class="grid mt6" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'+[['Moyenne de la classe',fmtN(mean)+' %'],['Note la plus haute',fmtN(Math.max.apply(null,avs))+' %'],['Note la plus basse',fmtN(Math.min.apply(null,avs))+' %'],['Taux de réussite (≥ 60 %)',Math.round(pass/avs.length*100)+' % ('+pass+'/'+avs.length+')']].map(function(x){return '<div class="box" style="text-align:center"><div style="font-size:20px;font-weight:700">'+x[1]+'</div><div class="xs muted">'+x[0]+'</div></div>'}).join('')+'</div>'}
+  h+='<p class="xs muted mt4">Moyenne par étudiant : moyenne pondérée des évaluations notées ; sans pondération, moyenne simple de toutes les notes. Document généré par Makandal le '+esc(today)+' par '+esc(user.name||user.email)+' ('+esc(ROLE_LABELS[user.role])+').</p><div class="row mt8" style="gap:48px"><div style="flex:1;border-top:1px solid var(--border);padding-top:6px" class="xs muted">Signature de l’enseignant</div><div style="flex:1;border-top:1px solid var(--border);padding-top:6px" class="xs muted">Signature et cachet</div></div></div></div>';
+  return h}
+
+
+function parseD(ds){var p=String(ds).split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+function chCard(t,inner){return '<div class="box" style="min-width:0"><div class="sm" style="font-weight:600;margin-bottom:8px">'+esc(t)+'</div>'+inner+'</div>'}
+function chBarH(items){if(!items.length)return '<p class="sm muted">Aucune donnée pour cette période.</p>';
+  var W=440,rh=36,L=150,R=36,H=items.length*rh+4;var mx=Math.max.apply(null,items.map(function(i){return i.v}))||1;
+  var o='<svg viewBox="0 0 '+W+' '+H+'" role="img" style="width:100%;height:auto;display:block">';
+  items.forEach(function(it,i){var y=i*rh+4,w=it.v>0?Math.max(it.v/mx*(W-L-R),3):0;var lab=it.l.length>16?it.l.slice(0,15)+'…':it.l;
+    o+='<g><title>'+esc(it.l)+' : '+it.v+'</title><text x="0" y="'+(y+20)+'" font-size="15" fill="currentColor">'+esc(lab)+'</text><rect x="'+L+'" y="'+(y+4)+'" width="'+w+'" height="22" rx="3" fill="var(--c1)"/><text x="'+(L+w+6)+'" y="'+(y+21)+'" font-size="15" font-weight="600" fill="currentColor">'+it.v+'</text></g>'});
+  return o+'</svg>'}
+function chCols(items){if(!items.length||!items.some(function(i){return i.v>0}))return '<p class="sm muted">Aucune séance dispensée pendant cette période.</p>';
+  var W=440,H=200,bt=22,bb=30,n=items.length;var mx=Math.max.apply(null,items.map(function(i){return i.v}))||1;var slot=(W-10)/n,bw=Math.min(46,slot*0.6);
+  var o='<svg viewBox="0 0 '+W+' '+H+'" role="img" style="width:100%;height:auto;display:block"><line x1="0" x2="'+W+'" y1="'+(H-bb)+'" y2="'+(H-bb)+'" stroke="currentColor" opacity=".25"/>';
+  items.forEach(function(it,i){var h=it.v/mx*(H-bt-bb),x=5+i*slot+(slot-bw)/2,y=H-bb-h;
+    o+='<g><title>'+esc(it.l)+' : '+it.v+'</title>'+(it.v>0?'<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="3" fill="var(--c1)"/>':'')+(n<=14&&it.v>0?'<text x="'+(x+bw/2)+'" y="'+(y-5)+'" font-size="15" font-weight="600" text-anchor="middle" fill="currentColor">'+it.v+'</text>':'')+'<text x="'+(x+bw/2)+'" y="'+(H-10)+'" font-size="14" text-anchor="middle" fill="currentColor" opacity=".75">'+esc(it.l)+'</text></g>'});
+  return o+'</svg>'}
+function chDonut(items){var it=items.filter(function(x){return x.v>0});var tot=it.reduce(function(a,x){return a+x.v},0);if(!tot)return '<p class="sm muted">Aucune activité pendant cette période.</p>';
+  var C=2*Math.PI*60,cum=0;var o='<div class="row" style="align-items:center;gap:18px;flex-wrap:wrap"><svg viewBox="0 0 180 180" role="img" style="width:170px;height:170px;flex:none"><g transform="rotate(-90 90 90)">';
+  it.forEach(function(x){var f=x.v/tot,len=Math.max(f*C-2,0.6);o+='<circle cx="90" cy="90" r="60" fill="none" stroke="var(--c'+x.k+')" stroke-width="26" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-cum*C)+'"><title>'+esc(x.l)+' : '+x.v+'</title></circle>';cum+=f});
+  o+='</g><text x="90" y="88" text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">'+tot+'</text><text x="90" y="106" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">actions</text></svg><div class="stack" style="gap:6px;flex:1;min-width:150px">';
+  it.forEach(function(x){o+='<div class="sm row" style="gap:8px;align-items:center;flex-wrap:nowrap"><span style="width:12px;height:12px;border-radius:3px;background:var(--c'+x.k+');flex:none"></span><span style="flex:1">'+esc(x.l)+'</span><b>'+x.v+'</b><span class="xs muted" style="width:38px;text-align:right">'+Math.round(x.v/tot*100)+' %</span></div>'});
+  return o+'</div></div>'}
+function rpCharts(rows,tl,done,per,sum){
+  var a=parseD(per.fromD),b=parseD(per.toD);var days=Math.round((b-a)/864e5);var buckets=[];
+  if(days<=62){for(var d=new Date(a);d<b;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7)){var e=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7);buckets.push({from:ymd(d),to:ymd(e),l:('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2),v:0})}}
+  else{for(var m=new Date(a.getFullYear(),a.getMonth(),1);m<b;m=new Date(m.getFullYear(),m.getMonth()+1,1)){var m2=new Date(m.getFullYear(),m.getMonth()+1,1);buckets.push({from:ymd(m),to:ymd(m2),l:m.toLocaleDateString('fr-CA',{month:'short'}).replace('.',''),v:0})}}
+  done.forEach(function(x){var bk=buckets.find(function(k){return x.held_on>=k.from&&x.held_on<k.to});if(bk)bk.v++});
+  var tot=function(r){return r.sean+r.cont+r.dev+r.live+r.wa+r.subs+r.posts+r.msgs};
+  var top=rows.filter(function(r){return tot(r)>0}).sort(function(x,y){return tot(y)-tot(x)}).slice(0,8).map(function(r){return {l:r.c.code,v:tot(r)}});
+  var don=[{l:'Séances dispensées',v:sum('sean'),k:1},{l:'Contenus ajoutés',v:sum('cont'),k:2},{l:'Devoirs publiés',v:sum('dev'),k:3},{l:'Cours en direct et WhatsApp',v:sum('live')+sum('wa'),k:4},{l:'Soumissions',v:sum('subs'),k:5},{l:'Messages aux cours',v:sum('msgs'),k:6},{l:'Forum',v:sum('posts'),k:7}];
+  return '<h3 class="serif mt6" style="font-size:18px;font-weight:600">Statistiques</h3><div class="chartgrid mt2">'+
+    chCard('Séances dispensées par enseignant',chBarH(tl.slice(0,10).map(function(t){return {l:t.n,v:t.s}})))+
+    chCard('Séances dispensées dans le temps ('+(days<=62?'par semaine':'par mois')+')',chCols(buckets))+
+    chCard('Répartition de l’activité',chDonut(don))+
+    chCard('Cours les plus actifs (total des actions)',chBarH(top))+'</div>'}
+
+function viewRapport(ctx){var per=ctx.per;var rd=ctx.rd;var now=Date.now();var cs=getSettings();var v=per.vals;
+  var h='<div class="wrap6 py8"><div class="noprint"><a class="back" href="#/tableau-de-bord">'+ic('left')+' Mon espace</a></div><div class="sp noprint mt3" style="flex-wrap:wrap;gap:12px;align-items:flex-end"><div><h1 class="serif" style="font-size:30px;font-weight:600">Rapport des cours</h1><p class="muted sm">Activité des cours et séances dispensées, par période et par enseignant.</p></div><div class="row" style="align-items:flex-end;gap:10px"><div class="field"><label class="lbl">Période</label><select class="select" id="rp-mode"><option value="mois"'+(per.mode==='mois'?' selected':'')+'>Mois</option><option value="session"'+(per.mode==='session'?' selected':'')+'>Session</option><option value="dates"'+(per.mode==='dates'?' selected':'')+'>Dates précises</option></select></div>'+
+   (per.mode==='mois'?'<div class="field"><label class="lbl">Mois</label><input type="month" class="input" id="rp-month" value="'+esc(v.month)+'"></div>':per.mode==='session'?'<div class="field"><label class="lbl">Session</label><select class="select" id="rp-sess">'+sessList().map(function(o){return '<option value="'+o[0]+'"'+(v.sess===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>':'<div class="field"><label class="lbl">Du</label><input type="date" class="input" id="rp-from" value="'+esc(v.from)+'"></div><div class="field"><label class="lbl">Au</label><input type="date" class="input" id="rp-to" value="'+esc(v.to)+'"></div>')+
+   '<button class="btn" data-act="print">'+ic('file')+' Imprimer / PDF</button></div></div>';
   if(ctx.err||!rd)return h+'<div class="warnbox mt4">'+esc(ctx.err||'Données indisponibles.')+'</div></div>';
   var cnt=function(arr,code,f){return (arr||[]).filter(function(x){return x.course_code===code&&(!f||f(x))}).length};
+  var done=rd.done||[];
   var rows=allCourses().map(function(c){var k=c.code;var stu=(ctx.profiles||[]).filter(function(u){return u.role==='etudiant'&&(u.course_codes||[]).indexOf(k)>=0}).length;
     var lv=(rd.lives||[]).filter(function(x){return x.course_code===k&&x.kind==='live'}),wa=(rd.lives||[]).filter(function(x){return x.course_code===k&&x.kind==='whatsapp'});
     var held=function(a){return a.filter(function(x){return new Date(x.starts_at).getTime()<=now}).length};
-    return {c:c,stu:stu,cont:cnt(rd.blocks,k,function(b){return ['devoir','live','whatsapp'].indexOf(b.kind)<0}),dev:cnt(rd.blocks,k,function(b){return b.kind==='devoir'}),live:held(lv),liveF:lv.length-held(lv),wa:held(wa),waF:wa.length-held(wa),
+    var dn=done.filter(function(x){return x.course_code===k});
+    return {c:c,stu:stu,sean:dn.length,hrs:dn.reduce(function(a,x){return a+(+x.hours||0)},0),cont:cnt(rd.blocks,k,function(b){return ['devoir','live','whatsapp'].indexOf(b.kind)<0}),dev:cnt(rd.blocks,k,function(b){return b.kind==='devoir'}),live:held(lv),liveF:lv.length-held(lv),wa:held(wa),waF:wa.length-held(wa),
       subs:cnt(rd.subs,k),subsG:cnt(rd.subs,k,function(s){return !!s.grade}),grades:cnt(rd.grades,k),msgs:cnt(rd.msgs,k,function(m){return m.scope==='course'}),posts:cnt(rd.posts,k)}});
   var sum=function(f){return rows.reduce(function(a,r){return a+r[f]},0)};var annonces=(rd.msgs||[]).filter(function(m){return m.scope==='all'}).length;
-  var inactive=rows.filter(function(r){return !(r.cont||r.dev||r.live||r.wa||r.subs||r.grades||r.msgs||r.posts)});
-  h+='<div class="paper releve mt4" style="padding:28px"><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">'+esc(cs.brand_name)+' · '+esc(cs.brand_tag)+'</div><h2 class="serif" style="font-size:24px;font-weight:600;margin-top:4px;text-transform:capitalize">'+esc(monthLabel(mo))+'</h2><p class="xs muted">Rapport émis le '+esc(new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'}))+'</p>'+
-   '<div class="grid mt4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">'+[['Cours',rows.length],['Contenus ajoutés',sum('cont')],['Devoirs publiés',sum('dev')],['Cours en direct tenus',sum('live')],['Soumissions reçues',sum('subs')],['Notes saisies',sum('grades')],['Annonces générales',annonces]].map(function(x){return '<div class="box" style="text-align:center"><div style="font-size:24px;font-weight:700">'+x[1]+'</div><div class="xs muted">'+x[0]+'</div></div>'}).join('')+'</div>'+
-   '<div class="mt6" style="overflow-x:auto"><table class="gtable"><thead><tr><th style="text-align:left">Cours</th><th>Étudiants</th><th>Contenus</th><th>Devoirs</th><th>En direct</th><th>WhatsApp</th><th>Soumissions (notées)</th><th>Notes saisies</th><th>Messages</th><th>Forum</th></tr></thead><tbody>'+
-   rows.filter(function(r){return inactive.indexOf(r)<0}).map(function(r){return '<tr><td style="text-align:left"><div style="font-weight:600">'+esc(r.c.code)+' — '+esc(r.c.title)+'</div><div class="xs muted">'+esc(r.c.prof||'')+'</div></td><td>'+r.stu+'</td><td>'+r.cont+'</td><td>'+r.dev+'</td><td>'+r.live+(r.liveF?' <span class="xs muted">(+'+r.liveF+' à venir)</span>':'')+'</td><td>'+r.wa+(r.waF?' <span class="xs muted">(+'+r.waF+' à venir)</span>':'')+'</td><td>'+r.subs+' ('+r.subsG+')</td><td>'+r.grades+'</td><td>'+r.msgs+'</td><td>'+r.posts+'</td></tr>'}).join('')+
-   '<tr style="font-weight:700"><td style="text-align:left">Total</td><td>—</td><td>'+sum('cont')+'</td><td>'+sum('dev')+'</td><td>'+sum('live')+'</td><td>'+sum('wa')+'</td><td>'+sum('subs')+' ('+sum('subsG')+')</td><td>'+sum('grades')+'</td><td>'+sum('msgs')+'</td><td>'+sum('posts')+'</td></tr></tbody></table></div>'+
-   '<div class="mt4 sm"><b>Cours sans activité ce mois-ci ('+inactive.length+') :</b> '+(inactive.length?inactive.map(function(r){return esc(r.c.code)}).join(', '):'aucun')+'</div>'+
-   '<p class="xs muted mt4">Le tableau ne montre que les cours actifs. Contenus : textes, liens, documents, images, vidéos ajoutés. Cours en direct et rencontres WhatsApp : tenus pendant le mois. Notes saisies : notes entrées ou modifiées dans les carnets de notes.</p></div></div>';
+  var inactive=rows.filter(function(r){return !(r.sean||r.cont||r.dev||r.live||r.wa||r.subs||r.grades||r.msgs||r.posts)});
+  var T={};done.forEach(function(x){var c=getCourse(x.course_code)||{};var n=x.teacher_name||c.prof||'—';var t=T[n]=T[n]||{n:n,s:0,h:0,c:{}};t.s++;t.h+=+x.hours||0;t.c[x.course_code]=(t.c[x.course_code]||0)+1});
+  var tl=Object.keys(T).map(function(k){return T[k]}).sort(function(a,b){return b.s-a.s});var totH=done.reduce(function(a,x){return a+(+x.hours||0)},0);
+  h+='<div class="paper releve mt4" style="padding:28px"><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">'+esc(cs.brand_name)+' · '+esc(cs.brand_tag)+'</div><h2 class="serif" style="font-size:24px;font-weight:600;margin-top:4px;text-transform:capitalize">'+esc(per.label)+'</h2><p class="xs muted">Rapport émis le '+esc(new Date().toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'}))+'</p>'+
+   '<div class="grid mt4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">'+[['Séances dispensées',done.length],['Heures enseignées',totH?fmtN(totH):'—'],['Contenus ajoutés',sum('cont')],['Devoirs publiés',sum('dev')],['Cours en direct tenus',sum('live')],['Soumissions reçues',sum('subs')],['Notes saisies',sum('grades')],['Annonces générales',annonces]].map(function(x){return '<div class="box" style="text-align:center"><div style="font-size:24px;font-weight:700">'+x[1]+'</div><div class="xs muted">'+x[0]+'</div></div>'}).join('')+'</div>'+
+   rpCharts(rows,tl,done,per,sum)+'<h3 class="serif mt6" style="font-size:18px;font-weight:600">Séances dispensées par enseignant</h3>'+(tl.length?'<div class="mt2" style="overflow-x:auto"><table class="gtable"><thead><tr><th style="text-align:left">Enseignant</th><th>Séances dispensées</th><th>Heures</th><th style="text-align:left">Détail par cours</th></tr></thead><tbody>'+tl.map(function(t){return '<tr><td style="text-align:left;font-weight:600">'+esc(t.n)+'</td><td>'+t.s+'</td><td>'+(t.h?fmtN(t.h):'—')+'</td><td style="text-align:left">'+Object.keys(t.c).map(function(k){return esc(k)+' : '+t.c[k]}).join(' · ')+'</td></tr>'}).join('')+'<tr style="font-weight:700"><td style="text-align:left">Total</td><td>'+done.length+'</td><td>'+(totH?fmtN(totH):'—')+'</td><td></td></tr></tbody></table></div>':'<p class="sm muted mt2">Aucune séance marquée comme terminée pendant cette période.</p>')+
+   '<h3 class="serif mt6" style="font-size:18px;font-weight:600">Activité par cours</h3><div class="mt2" style="overflow-x:auto"><table class="gtable"><thead><tr><th style="text-align:left">Cours</th><th>Étudiants</th><th>Séances dispensées</th><th>Contenus</th><th>Devoirs</th><th>En direct</th><th>WhatsApp</th><th>Soumissions (notées)</th><th>Notes saisies</th><th>Messages</th><th>Forum</th></tr></thead><tbody>'+
+   rows.filter(function(r){return inactive.indexOf(r)<0}).map(function(r){return '<tr><td style="text-align:left"><div style="font-weight:600">'+esc(r.c.code)+' — '+esc(r.c.title)+'</div><div class="xs muted">'+esc(r.c.prof||'')+'</div></td><td>'+r.stu+'</td><td>'+r.sean+(r.hrs?' <span class="xs muted">('+fmtN(r.hrs)+' h)</span>':'')+'</td><td>'+r.cont+'</td><td>'+r.dev+'</td><td>'+r.live+(r.liveF?' <span class="xs muted">(+'+r.liveF+' à venir)</span>':'')+'</td><td>'+r.wa+(r.waF?' <span class="xs muted">(+'+r.waF+' à venir)</span>':'')+'</td><td>'+r.subs+' ('+r.subsG+')</td><td>'+r.grades+'</td><td>'+r.msgs+'</td><td>'+r.posts+'</td></tr>'}).join('')+
+   '<tr style="font-weight:700"><td style="text-align:left">Total</td><td>—</td><td>'+sum('sean')+'</td><td>'+sum('cont')+'</td><td>'+sum('dev')+'</td><td>'+sum('live')+'</td><td>'+sum('wa')+'</td><td>'+sum('subs')+' ('+sum('subsG')+')</td><td>'+sum('grades')+'</td><td>'+sum('msgs')+'</td><td>'+sum('posts')+'</td></tr></tbody></table></div>'+
+   '<div class="mt4 sm"><b>Cours sans activité pendant cette période ('+inactive.length+') :</b> '+(inactive.length?inactive.map(function(r){return esc(r.c.code)}).join(', '):'aucun')+'</div>'+
+   '<p class="xs muted mt4">Une séance est « dispensée » quand l’enseignant (ou l’administrateur) la marque comme terminée dans l’onglet « Suivi » de la séance ; elle compte à la date indiquée. Le tableau ne montre que les cours actifs.</p></div></div>';
   return h}
 
 /* ----- administration ----- */
@@ -1168,7 +1269,7 @@ function usersTable(){var f=usersFiltered();
   return '<table><thead><tr><th>Nom</th><th class="hide-sm-cell">Email</th><th>Rôle</th><th class="hide-md">Cours assignés</th><th class="r">Actions</th></tr></thead><tbody>'+
    f.map(function(u){var rb=u.role==='admin'?'rb-admin':u.role==='enseignant'?'rb-ens':'rb-etu';
     return '<tr><td style="font-weight:500">'+esc(u.name||'—')+(u.pending?'<span class="pending">En attente</span>':'')+'</td><td class="hide-sm-cell muted">'+esc(u.email)+'</td><td><span class="rolebadge '+rb+'">'+ROLE_LABELS[u.role]+'</span></td><td class="hide-md muted">'+(u.role==='admin'?'Tous':(u.course_codes||[]).length)+'</td>'+
-     '<td><div class="acts">'+(u.pending?'':'<button class="btn ghost icon" data-act="user-edit" data-id="'+esc(u.id)+'">'+ic('pencil')+'</button>')+(u.role!=='admin'||u.pending?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="'+(u.pending?'inv-del':'user-del')+'" data-id="'+esc(u.pending?u.email:u.id)+'">'+ic('trash')+'</button>':'')+'</div></td></tr>'}).join('')+'</tbody></table>'+
+     '<td><div class="acts">'+(u.role==='etudiant'&&!u.pending?'<a class="btn ghost icon" href="#/releve/'+encodeURIComponent(u.id)+'" title="Relevé de notes" aria-label="Relevé de notes">'+ic('book')+'</a>':'')+(u.pending?'':'<button class="btn ghost icon" data-act="user-edit" data-id="'+esc(u.id)+'">'+ic('pencil')+'</button>')+(u.role!=='admin'||u.pending?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="'+(u.pending?'inv-del':'user-del')+'" data-id="'+esc(u.pending?u.email:u.id)+'">'+ic('trash')+'</button>':'')+'</div></td></tr>'}).join('')+'</tbody></table>'+
    (f.length===0?'<p class="ta-c muted" style="padding:32px">Aucun utilisateur.</p>':'')}
 function coursesTable(){
   var rows=allCourses().sort(function(a,b){return (YEARS.indexOf(a.year)-YEARS.indexOf(b.year))||String(a.code).localeCompare(String(b.code))});
@@ -1347,9 +1448,9 @@ async function render(){
   if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.stab={};ui.lastRoute=key;sy=0;if(r.name!=='admin')ui.settingsDraft=null}
   if(r.name==='redirect'){location.hash=r.to;return}
   if(r.name==='login'&&user){location.hash='#/tableau-de-bord';return}
-  if(['course','dash','admin','messages','notes','carnet','releve','rapport'].indexOf(r.name)>=0&&!user){location.hash='#/login';return}
+  if(['course','dash','admin','messages','notes','carnet','releve','rapport','classe'].indexOf(r.name)>=0&&!user){location.hash='#/login';return}
   if(r.name==='rapport'&&user.role!=='admin'){location.hash='#/';return}
-  if(r.name==='carnet'&&!canEdit(user,r.code)){toast('Le carnet de notes est réservé aux enseignants du cours et à l\'administrateur.','ko');location.hash='#/notes';return}
+  if((r.name==='carnet'||r.name==='classe')&&!canEdit(user,r.code)){toast('Le carnet de notes est réservé aux enseignants du cours et à l\'administrateur.','ko');location.hash='#/notes';return}
   if(r.name==='releve'&&user.role==='etudiant'){location.hash='#/notes';return}
   if(r.name==='admin'&&user.role!=='admin'){location.hash='#/';return}
   if(r.name==='course'&&!enrolled(user,r.code)){toast("Ce cours ne fait pas partie de vos cours : demandez l'accès à l'administrateur.",'ko');location.hash='#/tableau-de-bord';return}
@@ -1357,11 +1458,11 @@ async function render(){
   try{
     if(r.name==='course'){
       var res=await Promise.all([S.blocks(r.code),S.progress(r.code),S.subs(r.code),S.forum(r.code),S.messages(r.code).then(function(x){return {list:x}},function(e){return {list:[],err:e.message}})]);
-      ctx.blocks=res[0];ctx.completed=res[1];ctx.subs=res[2];ctx.posts=res[3];ctx.cmsgs=res[4].list;ctx.cmsgErr=res[4].err;ctx.urls=await S.fileUrls(ctx.blocks);
+      ctx.blocks=res[0];ctx.completed=res[1];ctx.subs=res[2];ctx.posts=res[3];ctx.cmsgs=res[4].list;ctx.cmsgErr=res[4].err;ctx.urls=await S.fileUrls(ctx.blocks);try{ctx.slog=await S.seanceLog(r.code)}catch(e){ctx.slog=[];ctx.slogErr=e.message}
     }
     if(r.name==='admin'){ctx.profiles=await S.profiles();ctx.invites=await S.invites()}
     if(r.name==='dash'){ctx.live=await S.upcomingLive(user.role==='admin'?null:(user.course_codes||[]));try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[]}}
-    if(r.name==='messages'){try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[];ctx.msgErr=e.message}}
+    if(r.name==='messages'){try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[];ctx.msgErr=e.message}if(user.role==='admin'){try{ui.tlist=(await S.profiles()).filter(function(u){return u.role==='enseignant'})}catch(e){ui.tlist=[]}}}
     if(r.name==='notes'){
       if(user.role==='etudiant'){try{ctx.rel=await buildReleve(user,user.course_codes||[])}catch(e){ctx.rel=[];ctx.err=e.message}}
       else{try{ctx.profiles=(await S.profiles()).filter(function(u){return u.role==='etudiant'})}catch(e){ctx.profiles=[]}}}
@@ -1369,12 +1470,16 @@ async function render(){
       ctx.profiles=(await S.profiles()).filter(function(u){return u.role==='etudiant'&&(u.course_codes||[]).indexOf(r.code)>=0});
       try{ctx.cg=await S.cgrades([r.code])}catch(e){ctx.cg=[];ctx.err=e.message}
       ctx.subs=await S.subs(r.code);ctx.blocks=await S.blocks(r.code)}
+    if(r.name==='classe'){
+      ctx.profiles=(await S.profiles()).filter(function(u){return u.role==='etudiant'&&(u.course_codes||[]).indexOf(r.code)>=0});
+      try{ctx.cg=await S.cgrades([r.code])}catch(e){ctx.cg=[];ctx.err=e.message}
+      ctx.subs=await S.subs(r.code);ctx.blocks=await S.blocks(r.code)}
     if(r.name==='releve'){
       var allp=await S.profiles();ctx.stu=allp.find(function(u){return u.id===r.code&&u.role==='etudiant'});
       if(ctx.stu){var cds=(ctx.stu.course_codes||[]).filter(function(c){return user.role==='admin'||(user.course_codes||[]).indexOf(c)>=0});try{ctx.rel=await buildReleve(ctx.stu,cds)}catch(e){ctx.rel=[];ctx.err=e.message}}}
     if(r.name==='rapport'){
-      var mo=ui.rpMonth||curMonth();var rg=monthRange(mo);ctx.mo=mo;ctx.profiles=await S.profiles();
-      try{ctx.rd=await S.reportData(rg[0],rg[1])}catch(e){ctx.rd=null;ctx.err=e.message}}
+      var per=rpPeriod();ctx.per=per;ctx.profiles=await S.profiles();
+      try{ctx.rd=await S.reportData(per.from,per.to,per.fromD,per.toD)}catch(e){ctx.rd=null;ctx.err=e.message}}
   }catch(e){toast(e.message||'Erreur de chargement','ko')}
   if(tk!==rtoken)return;
   ui.ctx=ctx;
@@ -1388,6 +1493,7 @@ async function render(){
   else if(r.name==='carnet')page=viewCarnet(user,r.code,ctx);
   else if(r.name==='releve')page=viewReleve(user,ctx);
   else if(r.name==='rapport')page=viewRapport(ctx);
+  else if(r.name==='classe')page=viewClasse(user,r.code,ctx);
   if(ctx.msgs)state.msgs=ctx.msgs;
   app.innerHTML=navbar(user)+page;
   if(r.name==='messages')markSeen();
@@ -1441,6 +1547,8 @@ document.addEventListener('click',function(e){
      await S.grade(sub.id,g,fb);toast('Note enregistrée','ok');render();break;
    case 'forum-post':await postForum(el.getAttribute('data-num'));break;
    case 'print':window.print();break;
+   case 'sl-save':await slSave(r.code,el.getAttribute('data-num'));break;
+   case 'sl-clear':if(!confirm('Rouvrir cette séance (retirer la mention « terminée ») ?'))return;await S.clearSL(r.code,el.getAttribute('data-num'));toast('Séance rouverte','ok');render();break;
    case 'eval-add':await evalAdd(r.code);break;
    case 'eval-edit':await evalEdit(r.code,el.getAttribute('data-eid'));break;
    case 'eval-del':if(!confirm('Supprimer cette évaluation et toutes ses notes ?'))return;await S.deleteEval(r.code,el.getAttribute('data-eid'));toast('Évaluation supprimée','ok');render();break;
@@ -1473,12 +1581,25 @@ document.addEventListener('click',function(e){
 async function sendMessage(el){var user=state.user;var fixed=el.getAttribute('data-fixed')||'';var snum=el.getAttribute('data-num')||'';var key=fixed?(fixed+(snum?'|'+snum:'')):'_';ui.msgDrafts=ui.msgDrafts||{};var dr=ui.msgDrafts[key]||{};
   var dest=fixed?'c:'+fixed:(dr.dest||(destOptions(user)[0]||[])[0]);var subject=(dr.subject||'').trim(),body=(dr.body||'').trim();
   if(!dest)return toast('Choisissez les destinataires.','ko');if(!subject)return toast('Ajoutez un objet à votre message.','ko');if(!body)return toast('Écrivez votre message.','ko');
-  var scope=dest==='all'?'all':'course';var code=scope==='course'?dest.slice(2):null;
+  var scope,code=null,rid=null,rname=null;
+  if(dest==='all')scope='all';else if(dest.indexOf('t:')===0){scope='teachers';if(dest.indexOf('t:u:')===0){rid=dest.slice(4);var tt=(ui.tlist||[]).find(function(x){return x.id===rid});rname=tt?(tt.name||tt.email):''}else if(dest.indexOf('t:c:')===0)code=dest.slice(4)}
+  else{scope='course';code=dest.slice(2)}
+  if(scope==='teachers'&&user.role!=='admin')return toast("Seul l'administrateur peut écrire aux enseignants.",'ko');
   if(scope==='all'&&user.role!=='admin')return toast("Seul l'administrateur peut écrire à tous les étudiants.",'ko');
   if(scope==='course'&&!canEdit(user,code))return toast('Vous ne pouvez écrire qu\'aux étudiants de vos cours.','ko');
   el.disabled=true;
-  try{await S.addMessage({scope:scope,course_code:code,seance_num:snum||null,subject:subject,body:body})}catch(e){el.disabled=false;return fail(e)}
-  ui.msgDrafts[key]={dest:dr.dest};toast('Message envoyé','ok');render()}
+  var res=null;
+  try{await S.addMessage({scope:scope,course_code:code,seance_num:snum||null,recipient_id:rid,recipient_name:rname,subject:subject,body:body})}catch(e){el.disabled=false;return fail(e)}
+  if(scope==='teachers'&&dr.email!==false)res=await emailTeachers(rid,code,subject,body,user);
+  ui.msgDrafts[key]={dest:dr.dest,email:dr.email};
+  if(res&&res.msg)toast('Message enregistré. '+res.msg,res.ok?'ok':'');else toast('Message envoyé','ok');render()}
+async function emailTeachers(rid,code,subject,body,user){
+  var emails=[];try{emails=(await S.profiles()).filter(function(u){return u.role==='enseignant'&&u.email&&(rid?u.id===rid:code?(u.course_codes||[]).indexOf(code)>=0:true)}).map(function(u){return u.email})}catch(e){}
+  if(!emails.length)return {ok:false,msg:"Aucune adresse courriel d'enseignant trouvée."};
+  var text=body+'\n\n— '+(user.name||user.email)+', Administration\n'+getSettings().brand_name;
+  try{await S.sendEmail({to:emails,subject:subject,text:text,from_name:user.name||'Administration',reply_to:user.email});return {ok:true,msg:'Courriel envoyé à '+emails.length+' enseignant'+(emails.length>1?'s':'')+'.'}}
+  catch(e){var a=document.createElement('a');var tx=text.length>1400?text.slice(0,1400)+'…':text;a.href='mailto:?bcc='+emails.map(encodeURIComponent).join(',')+'&subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(tx);document.body.appendChild(a);a.click();a.remove();
+    return {ok:false,msg:(e.message==='nomail'?'Envoi automatique indisponible en mode démonstration':'Envoi automatique impossible ('+e.message+')')+' : un brouillon avec les '+emails.length+' adresse'+(emails.length>1?'s':'')+' en copie cachée s’ouvre dans votre messagerie.'}}}
 async function postForum(num){var r=route();var inp=document.querySelector('[data-fin="'+num+'"]');if(!inp)return;var t=inp.value.trim();if(!t)return;
   try{await S.addForum(r.code,num,t);render()}catch(e){fail(e)}}
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='forum-input'){e.preventDefault();postForum()}if(e.key==='Escape'&&(ui.dialog||ui.blockDlg||ui.courseDlg))closeDialog()});
@@ -1499,7 +1620,7 @@ document.addEventListener('submit',function(e){
   }catch(err){errBox.innerHTML='<div class="err">'+esc(err.message)+'</div>';btn.disabled=false}})()});
 document.addEventListener('input',function(e){var t=e.target;
   if(t.id==='course-search'){ui.q=t.value;document.getElementById('grid').innerHTML=gridHTML();return}
-  if(t.hasAttribute('data-m')){var mk=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk]=ui.msgDrafts[mk]||{})[t.getAttribute('data-m')]=t.value;return}
+  if(t.hasAttribute('data-m')){var mk=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk]=ui.msgDrafts[mk]||{})[t.getAttribute('data-m')]=(t.type==='checkbox'?t.checked:t.value);return}
   if(t.id==='user-search'){ui.adminQ=t.value;document.getElementById('users-table').innerHTML=usersTable();return}
   if(t.hasAttribute('data-bind')&&ui.draft){ui.draft[t.getAttribute('data-bind')]=t.value;return}
   if(t.hasAttribute('data-seance')&&ui.draft){ui.draft.seances[+t.getAttribute('data-i')][t.getAttribute('data-seance')]=t.value;return}
@@ -1510,10 +1631,10 @@ document.addEventListener('input',function(e){var t=e.target;
   if(t.hasAttribute('data-d')&&ui.dialog&&t.tagName==='INPUT'){ui.dialog[t.getAttribute('data-d')]=t.value;return}});
 document.addEventListener('change',function(e){var t=e.target;
   if(t.id==='role-filter'){ui.adminRole=t.value;document.getElementById('users-table').innerHTML=usersTable();return}
-  if(t.id==='rp-month'){if(t.value){ui.rpMonth=t.value;render()}return}
+  if(t.id==='rp-mode'||t.id==='rp-month'||t.id==='rp-sess'||t.id==='rp-from'||t.id==='rp-to'){ui.rp=ui.rp||{};var rk={'rp-mode':'mode','rp-month':'month','rp-sess':'sess','rp-from':'from','rp-to':'to'}[t.id];ui.rp[rk]=t.value;render();return}
   if(t.id==='rel-student'){if(t.value)location.hash='#/releve/'+encodeURIComponent(t.value);return}
   if(t.id==='msg-filter'){ui.msgFilter=t.value;var ml=document.getElementById('msg-list');if(ml)ml.innerHTML=msgListHTML(ui.ctx.msgs,state.user,ui.msgFilter);return}
-  if(t.hasAttribute('data-m')){var mk2=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk2]=ui.msgDrafts[mk2]||{})[t.getAttribute('data-m')]=t.value;return}
+  if(t.hasAttribute('data-m')){var mk2=t.getAttribute('data-mk')||'_';ui.msgDrafts=ui.msgDrafts||{};(ui.msgDrafts[mk2]=ui.msgDrafts[mk2]||{})[t.getAttribute('data-m')]=(t.type==='checkbox'?t.checked:t.value);return}
   if(t.tagName==='SELECT'){
     if(t.hasAttribute('data-bind')&&ui.draft){ui.draft[t.getAttribute('data-bind')]=t.value;return}
     if(t.hasAttribute('data-b')&&ui.blockDlg){ui.blockDlg[t.getAttribute('data-b')]=t.value;if(t.getAttribute('data-b')==='fmt'){ui.blockDlg.newFiles=[];ui.blockDlg.keepIdx=[];renderBlockDialog()}return}
