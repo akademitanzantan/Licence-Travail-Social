@@ -384,7 +384,7 @@ var BUCKET='course-files';
 var YEARS=['Première année','Deuxième année','Troisième année','Quatrième année','Cours optionnels','Séminaires','Stage terrain — 3ᵉ et 4ᵉ année'];
 var ROLE_LABELS={admin:'Administrateur',enseignant:'Enseignant',etudiant:'Étudiant'};
 var KINDS=[['texte','Texte'],['lien','Lien'],['fichier','Documents (PDF, Word, PowerPoint…) : un ou plusieurs'],['image','Image'],['video','Vidéo (YouTube…)'],['devoir','Devoir (consignes, document, vidéo, audio, formulaire…)'],['live','Cours en direct (visioconférence)'],['whatsapp','Rencontre WhatsApp (discussion ou appel)']];
-var DEVOIR_FMT=[['consignes','Consignes écrites seulement'],['fichier','Document (PDF, Word, PowerPoint…)'],['image','Image'],['audio','Audio (fichier)'],['video','Vidéo (lien YouTube…)'],['videofichier','Vidéo (fichier)'],['formulaire','Formulaire en ligne (Google Forms…)'],['lien','Lien externe']];
+var DEVOIR_FMT=[['combine','Combiné : texte + liens + documents + médias (recommandé)'],['consignes','Consignes écrites seulement'],['fichier','Document (PDF, Word, PowerPoint…)'],['image','Image'],['audio','Audio (fichier)'],['video','Vidéo (lien YouTube…)'],['videofichier','Vidéo (fichier)'],['formulaire','Formulaire en ligne (Google Forms…)'],['lien','Lien externe']];
 var WA_TYPES=[['chat','Discussion de groupe (chat)'],['audio','Appel audio'],['video','Appel vidéo']];
 var MODE_LABELS={asynchrone:'Asynchrone',synchrone:'Synchrone (en direct)',hybride:'Hybride'};
 var DATA=JSON.parse(document.getElementById('seed').textContent);
@@ -459,15 +459,31 @@ function safeName(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/
 function readDataUrl(file){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(new Error('Lecture du fichier impossible'))};r.readAsDataURL(file)})}
 
 function blockFiles(b){return (Array.isArray(b.files)&&b.files.length)?b.files:(b.file_path?[{path:b.file_path,name:b.file_name||''}]:[])}
-function isMultiFile(d){return d.kind==='fichier'||(d.kind==='devoir'&&d.fmt==='fichier')}
+function isMultiFile(d){return d.kind==='fichier'||(d.kind==='devoir'&&(d.fmt==='fichier'||d.fmt==='combine'))}
 function kindOptions(d,editing){var list=(editing||d.lock)?KINDS.filter(function(o){return o[0]===d.kind}):KINDS.filter(function(o){return ['texte','lien','fichier','image','video'].indexOf(o[0])>=0});
   return list.map(function(o){return '<option value="'+o[0]+'"'+(d.kind===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')}
+
+/* ===== liens et pièces jointes multiples (devoir combiné, réponses) ===== */
+function linksOf(u){return String(u||'').split(/\n+/).map(function(x){return x.trim()}).filter(Boolean)}
+function mediaKind(n){var e=(String(n).split('.').pop()||'').toLowerCase();if(/^(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(e))return 'image';if(/^(mp3|m4a|wav|ogg|oga|aac|weba)$/.test(e))return 'audio';if(/^(mp4|webm|mov|m4v)$/.test(e))return 'video';return 'doc'}
+function linkHTML(u){u=safeUrl(u);if(!u)return '';var em=ytEmbed(u);
+  if(em)return '<iframe class="vid" src="'+esc(em)+'" title="Vidéo" allowfullscreen loading="lazy"></iframe>';
+  if(/docs\.google\.com\/forms|forms\.gle|forms\.office\.com|forms\.microsoft\.com/i.test(u))return '<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le formulaire</a><button class="btn outline sm" data-act="form-toggle" data-src="'+esc(formEmbed(u))+'">Afficher dans la page</button></div><div class="formbox"></div>';
+  var host=u.replace(/^https?:\/\//i,'').split('/')[0];
+  return '<div class="row" style="margin-top:8px"><a class="btn outline sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' '+esc(host)+'</a></div>'}
+function attachHTML(fl,us){fl=fl||[];us=us||[];if(!fl.length)return '';
+  return '<div class="docs">'+fl.map(function(f,i){var n=f.name||'Fichier';var u=us[i];var mk=mediaKind(n);
+    if(!u)return '<div class="doc"><span class="tag">'+esc(fileTag(n)[0])+'</span><span class="dn">'+esc(n)+'</span><span class="hint">indisponible</span></div>';
+    if(mk==='image')return '<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><img class="pic" loading="lazy" src="'+esc(u)+'" alt="'+esc(n)+'"></a>';
+    if(mk==='audio')return '<div class="doc" style="display:block"><div class="dn" style="margin-bottom:4px">'+ic('phone','s35')+' '+esc(n)+'</div><audio controls preload="none" src="'+esc(u)+'" style="width:100%"></audio></div>';
+    if(mk==='video')return '<video class="vid" controls preload="metadata" src="'+esc(u)+'"></video>';
+    var t=fileTag(n);return '<div class="doc"><span class="tag '+t[1]+'">'+esc(t[0])+'</span><span class="dn">'+esc(n)+'</span><a class="btn outline sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" download="'+esc(n)+'">'+ic('ext')+' Ouvrir / télécharger</a></div>'}).join('')+'</div>'}
 function docRowsHTML(b,us){var fl=blockFiles(b);if(!fl.length)return '<p class="hint" style="margin-top:6px">Fichier indisponible.</p>';
   return '<div class="docs">'+fl.map(function(f,i){var t=fileTag(f.name);var u=us[i];
     return '<div class="doc"><span class="tag '+t[1]+'">'+esc(t[0])+'</span><span class="dn">'+esc(f.name||'Document')+'</span>'+(u?'<a class="btn outline sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" download="'+esc(f.name||'document')+'">'+ic('ext')+' Ouvrir / télécharger</a>':'<span class="hint">indisponible</span>')+'</div>'}).join('')+'</div>'}
 function filesFieldHTML(d,mb){
   var multi=isMultiFile(d);var want=d.kind==='devoir'?d.fmt:d.kind;
-  var lab=want==='image'?'Image':want==='audio'?'Fichier audio':want==='videofichier'?'Fichier vidéo':(multi?'Documents (un ou plusieurs)':'Fichier');
+  var lab=want==='combine'?'Documents, images, audios, vidéos (un ou plusieurs, facultatif)':want==='image'?'Image':want==='audio'?'Fichier audio':want==='videofichier'?'Fichier vidéo':(multi?'Documents (un ou plusieurs)':'Fichier');
   var nf=d.newFiles||[];var rows='';
   if(multi||!nf.length)(d.prev_files||[]).forEach(function(f,i){if((d.keepIdx||[]).indexOf(i)>=0)rows+='<li>'+ic('file','s35')+'<span class="fn">'+esc(f.name||'Fichier')+'</span><span class="tag">déjà ajouté</span><button type="button" class="btn ghost icon" data-act="bf-rm" data-i="'+i+'" aria-label="Retirer ce fichier">×</button></li>'});
   nf.forEach(function(f,i){rows+='<li>'+ic('file','s35')+'<span class="fn">'+esc(f.name)+'</span><span class="tag">à envoyer</span><button type="button" class="btn ghost icon" data-act="bf-rmnew" data-i="'+i+'" aria-label="Retirer ce fichier">×</button></li>'});
@@ -492,10 +508,10 @@ function waQuick(base){var u=waUrl(base.whatsapp_url);return u?'<div class="row"
 function dueText(d){if(!d)return '';return /^\d{4}-\d\d-\d\dT/.test(d)?fmtDate(d):d}
 function fmtShort(l){return String(l).replace(/ \(.*\)$/,'')}
 function dlgNeeds(d){var k=d.kind,f=d.fmt;return {
-  url:k==='lien'||k==='video'||k==='live'||k==='whatsapp'||(k==='devoir'&&(f==='video'||f==='formulaire'||f==='lien')),
-  file:k==='fichier'||k==='image'||(k==='devoir'&&(f==='fichier'||f==='image'||f==='audio'||f==='videofichier'))}}
+  url:k==='lien'||k==='video'||k==='live'||k==='whatsapp'||(k==='devoir'&&(f==='video'||f==='formulaire'||f==='lien'||f==='combine')),
+  file:k==='fichier'||k==='image'||(k==='devoir'&&(f==='fichier'||f==='image'||f==='audio'||f==='videofichier'||f==='combine'))}}
 function fileAccept(d){var k=d.kind==='devoir'?d.fmt:d.kind;return {image:'image/*',fichier:'.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.txt,.csv,.zip',audio:'audio/*,.mp3,.m4a,.wav,.ogg,.aac',videofichier:'video/*,.mp4,.webm,.mov'}[k]||''}
-function defaultFmt(d){if(d.kind==='devoir'&&!d.fmt)d.fmt='consignes';if(d.kind==='whatsapp'&&!d.fmt)d.fmt='chat'}
+function defaultFmt(d){if(d.kind==='devoir'&&!d.fmt)d.fmt='combine';if(d.kind==='whatsapp'&&!d.fmt)d.fmt='chat'}
 function seenKey(){return 'makandal_msgseen_'+(state.user?state.user.id:'')}
 function msgSeen(){try{return parseInt(localStorage.getItem(seenKey()),10)||0}catch(e){return 0}}
 function markSeen(){try{localStorage.setItem(seenKey(),String(Date.now()))}catch(e){}}
@@ -674,6 +690,16 @@ var Local=(function(){
       return D().subs.filter(function(s){return s.code===code&&(ed||s.user_id===u.id)}).sort(function(a,b){return a.created_at<b.created_at?1:-1})},
     addSub:async function(code,text,num,bid){var u=cur();D().subs.push({id:uid(),code:code,seance_num:num||null,block_id:bid||null,user_id:u.id,student_name:u.name,text:text,grade:null,feedback:'',created_at:new Date().toISOString()});saveDB(D())},
     sendEmail:async function(){throw new Error('nomail')},
+    qa:async function(code){var u=cur();D().qs=D().qs||[];D().qa=D().qa||[];var staff=canEdit(u,code);
+      var qs=D().qs.filter(function(x){return x.course_code===code&&(staff||!x.priv||x.user_id===u.id)});var ids=qs.map(function(x){return x.id});
+      var as=D().qa.filter(function(a){return ids.indexOf(a.question_id)>=0});
+      qs=clone(qs);as=clone(as);qs.forEach(function(x){x.audio_url=x.audio?x.audio.data:null});as.forEach(function(a){a.file_urls=(a.files||[]).map(function(f){return f.data})});return {qs:qs,as:as}},
+    addQuestion:async function(r,file){var u=cur();D().qs=D().qs||[];var au=null;if(file)au={name:file.name,data:await readDataUrl(file)};
+      D().qs.push({id:uid(),course_code:r.course_code,seance_num:r.seance_num,user_id:u.id,author_name:u.name||u.email,text:r.text,priv:!!r.priv,audio:au,created_at:new Date().toISOString()});saveDB(D())},
+    addAnswer:async function(r,files){var u=cur();D().qa=D().qa||[];var fl=[];for(var i=0;i<(files||[]).length;i++)fl.push({name:files[i].name,data:await readDataUrl(files[i])});
+      D().qa.push({id:uid(),question_id:r.question_id,course_code:r.course_code,author_id:u.id,author_name:u.name||u.email,author_role:u.role,text:r.text,links:r.links,files:fl,created_at:new Date().toISOString()});saveDB(D())},
+    delQuestion:async function(x){D().qs=(D().qs||[]).filter(function(y){return y.id!==x.id});D().qa=(D().qa||[]).filter(function(a){return a.question_id!==x.id});saveDB(D())},
+    delAnswer:async function(a){D().qa=(D().qa||[]).filter(function(y){return y.id!==a.id});saveDB(D())},
     seanceLog:async function(code){return clone((D().sl||[]).filter(function(x){return x.course_code===code}))},
     saveSL:async function(r){D().sl=D().sl||[];var ex=D().sl.find(function(x){return x.course_code===r.course_code&&x.seance_num===r.seance_num});if(ex)Object.assign(ex,r);else D().sl.push(Object.assign({id:uid(),created_at:new Date().toISOString()},r));saveDB(D())},
     clearSL:async function(code,num){D().sl=(D().sl||[]).filter(function(x){return !(x.course_code===code&&x.seance_num===num)});saveDB(D())},
@@ -778,6 +804,27 @@ var Cloud=(function(){
     addForum:async function(code,num,text){var me=state.user;try{await q(C().from('forum_posts').insert({course_code:code,seance_num:num,author_name:me.name,role:me.role,text:text}))}catch(e){throw new Error(/seance_num|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
     subs:async function(code){return await q(C().from('submissions').select('*').eq('course_code',code).order('created_at',{ascending:false}))},
     addSub:async function(code,text,num,bid){var me=state.user;try{await q(C().from('submissions').insert({course_code:code,seance_num:num||null,block_id:bid||null,student_name:me.name,text:text}))}catch(e){throw new Error(/seance_num|block_id|schema cache/i.test(e.message)?"Base à mettre à jour : exécutez supabase_par_seance.sql (SQL Editor de Supabase).":e.message)}},
+    qa:async function(code){try{
+        var qs=await q(C().from('seance_questions').select('*').eq('course_code',code).order('created_at'));
+        var as=await q(C().from('question_answers').select('*').eq('course_code',code).order('created_at'));
+        var ps=[];qs.forEach(function(x){if(x.audio&&x.audio.path)ps.push(x.audio.path)});as.forEach(function(a){(a.files||[]).forEach(function(f){if(f.path)ps.push(f.path)})});var m={};
+        if(ps.length){var rr=await C().storage.from(BUCKET).createSignedUrls(ps,3600);(rr.data||[]).forEach(function(x){if(x.signedUrl)m[x.path]=x.signedUrl})}
+        qs.forEach(function(x){x.audio_url=(x.audio&&x.audio.path)?(m[x.audio.path]||null):null});as.forEach(function(a){a.file_urls=(a.files||[]).map(function(f){return m[f.path]||null})});
+        return {qs:qs,as:as}}catch(e){throw qaErr(e)}},
+    addQuestion:async function(r,file){var me=state.user;var au=null;
+      try{if(file){var path=r.course_code+'/q/'+me.id+'/'+uid()+'-'+safeName(file.name);var up=await C().storage.from(BUCKET).upload(path,file,{contentType:file.type||'audio/webm',upsert:false});if(up.error)throw new Error("Échec de l'envoi de l'audio : "+up.error.message);au={path:path,name:file.name}}
+        try{await q(C().from('seance_questions').insert({course_code:r.course_code,seance_num:r.seance_num,author_name:me.name||me.email,text:r.text,priv:!!r.priv,audio:au}))}
+        catch(e){if(au)await C().storage.from(BUCKET).remove([au.path]).catch(function(){});throw e}}
+      catch(e){throw qaErr(e)}},
+    addAnswer:async function(r,files){var me=state.user;var fl=[];
+      try{for(var i=0;i<(files||[]).length;i++){var f=files[i];var path=r.course_code+'/ans/'+me.id+'/'+uid()+'-'+safeName(f.name);var up=await C().storage.from(BUCKET).upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
+          if(up.error){if(fl.length)await C().storage.from(BUCKET).remove(fl.map(function(x){return x.path}));throw new Error("Échec de l'envoi de « "+f.name+" » : "+up.error.message)}fl.push({path:path,name:f.name})}
+        try{await q(C().from('question_answers').insert({question_id:r.question_id,course_code:r.course_code,author_name:me.name||me.email,author_role:me.role,text:r.text,links:r.links,files:fl}))}
+        catch(e){if(fl.length)await C().storage.from(BUCKET).remove(fl.map(function(x){return x.path})).catch(function(){});throw e}}
+      catch(e){throw qaErr(e)}},
+    delQuestion:async function(x,answers){var ps=[];if(x.audio&&x.audio.path)ps.push(x.audio.path);(answers||[]).forEach(function(a){(a.files||[]).forEach(function(f){if(f.path)ps.push(f.path)})});
+      try{await q(C().from('seance_questions').delete().eq('id',x.id))}catch(e){throw qaErr(e)}if(ps.length)await C().storage.from(BUCKET).remove(ps).catch(function(){})},
+    delAnswer:async function(a){try{await q(C().from('question_answers').delete().eq('id',a.id))}catch(e){throw qaErr(e)}var ps=(a.files||[]).map(function(f){return f.path}).filter(Boolean);if(ps.length)await C().storage.from(BUCKET).remove(ps).catch(function(){})},
     sendEmail:async function(p){var r=await C().functions.invoke('send-email',{body:p});if(r.error){var m=r.error.message||'';try{var cx=r.error.context;if(cx&&cx.json){var j=await cx.json();m=j.error||m}}catch(e){}throw new Error(m||'Envoi impossible')}return r.data},
     seanceLog:async function(code){try{return await q(C().from('seance_log').select('*').eq('course_code',code))}catch(e){throw slErr(e)}},
     saveSL:async function(r){try{await q(C().from('seance_log').upsert(r,{onConflict:'course_code,seance_num'}))}catch(e){throw slErr(e)}},
@@ -805,6 +852,7 @@ var Cloud=(function(){
     deleteMessage:async function(id){await q(C().from('messages').delete().eq('id',id))}
   }})();
 
+function qaErr(e){return new Error(/seance_questions|question_answers|schema cache|does not exist/i.test(e.message)?"Questions non installées : exécutez le fichier supabase_questions.sql (SQL Editor de Supabase).":/row-level security|violates/i.test(e.message)?"Action non autorisée.":e.message)}
 function slErr(e){return new Error(/seance_log|schema cache|does not exist/i.test(e.message)?"Suivi des séances non installé : exécutez le fichier supabase_suivi.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit de modifier le suivi de ce cours.":e.message)}
 function cgErr(e){return new Error(/course_grades|schema cache|does not exist/i.test(e.message)?"Carnet de notes non installé : exécutez le fichier supabase_notes.sql (SQL Editor de Supabase).":/row-level security/i.test(e.message)?"Vous n'avez pas le droit de modifier les notes de ce cours.":e.message)}
 var S=CLOUD&&CLOUD_LIB_OK?Cloud:Local;
@@ -952,11 +1000,12 @@ function blockHTML(b,url,edit){
     if(fm==='formulaire'&&u)att='<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le formulaire</a><button class="btn outline sm" data-act="form-toggle" data-src="'+esc(formEmbed(u))+'">Afficher dans la page</button></div><div class="formbox"></div>';
     else if(fm==='lien'&&u)att='<div class="row" style="margin-top:10px"><a class="btn sm" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+ic('ext')+' Ouvrir le lien</a></div>';
     else if(fm==='video'){var em2=ytEmbed(b.url);att=em2?'<iframe class="vid" src="'+esc(em2)+'" title="'+esc(b.title||'Vidéo')+'" allowfullscreen loading="lazy"></iframe>':(u?'<div style="margin-top:6px"><a class="lnk" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(u)+'</a></div>':'')}
+    else if(fm==='combine')att=linksOf(b.url).map(linkHTML).join('')+attachHTML(blockFiles(b),us);
     else if(fm==='fichier')att=docRowsHTML(b,us);
     else if(fm==='image')att=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img class="pic" loading="lazy" src="'+esc(url)+'" alt="'+esc(b.title||'Image')+'"></a>':'<p class="hint">Image indisponible.</p>';
     else if(fm==='audio')att=url?'<audio controls preload="none" src="'+esc(url)+'"></audio>':'<p class="hint">Audio indisponible.</p>';
     else if(fm==='videofichier')att=url?'<video class="vid" controls preload="metadata" src="'+esc(url)+'"></video>':'<p class="hint">Vidéo indisponible.</p>';
-    h='<div class="blk devoir">'+ctl+'<div class="bt">'+ic('form')+esc(b.title||'Devoir')+' <span class="tag">Devoir</span>'+(fm!=='consignes'?' <span class="tag">'+esc(fmtShort(fl))+'</span>':'')+'</div>'+(b.due?'<div class="hint" style="margin-top:4px">Échéance : '+esc(dueText(b.due))+'</div>':'')+(b.body?'<div class="bb">'+esc(b.body)+'</div>':'')+att+'</div>';break;
+    h='<div class="blk devoir">'+ctl+'<div class="bt">'+ic('form')+esc(b.title||'Devoir')+' <span class="tag">Devoir</span>'+(fm!=='consignes'&&fm!=='combine'?' <span class="tag">'+esc(fmtShort(fl))+'</span>':'')+'</div>'+(b.due?'<div class="hint" style="margin-top:4px">Échéance : '+esc(dueText(b.due))+'</div>':'')+(b.body?'<div class="bb">'+esc(b.body)+'</div>':'')+att+'</div>';break;
    case 'whatsapp':
     var wls=liveState(b),wlab={soon:'À venir',now:'En cours',past:'Terminé',none:'Non planifié'}[wls];var wl2=waLinkFor(b);var wt=b.fmt||'chat';
     var shareTxt='Rencontre WhatsApp — '+(b.title||'')+(b.starts_at?'\n'+fmtDate(b.starts_at)+' · '+(b.duration_min||60)+' min':'')+(wl2?'\n'+wl2:'');
@@ -983,7 +1032,8 @@ function seanceBody(s,code,ctx,user,firstNum,base){
   var nsub=devs.reduce(function(n,b){return n+mySubs(b).length},0)+orphan.length;
   var cur=(ui.stab||{})[key]||'contenus';
   var sl=(ctx.slog||[]).find(function(x){return x.seance_num===num});
-  var tabs=[['contenus','Contenus',cont.length],['live','En direct',lives.length],['wa','WhatsApp',was.length],['devoirs','Devoirs',devs.length],['msgs','Messages',cm.length],['forum','Forum',posts.length],['suivi','Suivi',sl?'✓':0]];
+  var QA=ctx.qa||{qs:[],as:[]};var qsS=QA.qs.filter(function(x){return x.seance_num===num});
+  var tabs=[['contenus','Contenus',cont.length],['live','En direct',lives.length],['wa','WhatsApp',was.length],['devoirs','Devoirs',devs.length],['msgs','Messages',cm.length],['forum','Forum',posts.length],['q','Questions',qsS.length],['suivi','Suivi',sl?'✓':0]];
   var h='<p>'+esc(s.desc)+'</p><div class="chips">'+(s.lectures||[]).map(function(l){return '<span class="chip">'+ic('file','s35')+' '+esc(l.label)+'</span>'}).join('')+(s.youtube?'<span class="chip vid">'+ic('play','s35')+' Vidéo</span>':'')+'</div>';
   h+='<div class="stabs" role="tablist">'+tabs.map(function(t){return '<button class="stbtn'+(cur===t[0]?' on':'')+'" data-act="stab" data-key="'+esc(key)+'" data-v="'+t[0]+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   var pane=function(v,inner){return '<div class="spane" data-v="'+v+'"'+(cur===v?'':' hidden')+'>'+inner+'</div>'};
@@ -1025,6 +1075,10 @@ function seanceBody(s,code,ctx,user,firstNum,base){
   var f='<div class="stack4"><div class="card box20"><div class="row" style="flex-wrap:nowrap"><input class="input" data-fin="'+esc(num)+'" placeholder="Posez une question ou partagez une idée sur cette séance…"><button class="btn" data-act="forum-post" data-num="'+esc(num)+'" style="flex-shrink:0">'+ic('send')+'</button></div></div><div class="stack">'+
    posts.map(function(p){return '<div class="box"><div class="row" style="align-items:center;gap:8px"><span class="avatar">'+ic('msg','s35')+'</span><span class="sm" style="font-weight:500">'+esc(p.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[p.role]||p.role)+'</span></div><p class="sm" style="margin-top:8px">'+esc(p.text)+'</p></div>'}).join('')+(posts.length?'':'<p class="sm muted">Aucun message. Lancez la discussion !</p>')+'</div></div>';
   h+=pane('forum',f);
+  var qh='<div class="stack6">'+(ctx.qaErr?'<div class="warnbox">'+esc(ctx.qaErr)+'</div>':'');
+  qh+=isStu?'<div><h4 class="sec-title">'+ic('msg','s6')+' Poser une question à l’enseignant.e</h4>'+qCompHTML(qKey(code,num),'q')+'</div>':'<p class="hint">Les étudiants posent ici leurs questions (texte ou message vocal). Répondez avec du texte, des liens, des audios, des images et des documents en même temps.</p>';
+  qh+='<div class="stack"><h4 class="sec-title">Questions de la séance ('+qsS.length+')</h4>'+(qsS.length?qsS.slice().reverse().map(function(x){return qItemHTML(x,QA.as.filter(function(a){return a.question_id===x.id}),user,edit)}).join(''):'<p class="sm muted">Aucune question pour cette séance.</p>')+'</div></div>';
+  h+=pane('q',qh);
   var sv='<div class="stack6">'+(ctx.slogErr?'<div class="warnbox">'+esc(ctx.slogErr)+'</div>':'');
   if(sl){sv+='<div class="blk" style="padding:18px;border-left:4px solid var(--sage)"><div class="bt">'+ic('check')+' Séance terminée</div><div class="bb">Dispensée le <b>'+esc(fmtDay(sl.held_on))+'</b>'+(sl.hours?' · durée : '+esc(fmtN(sl.hours))+' h':'')+(sl.teacher_name?' · '+esc(sl.teacher_name):'')+'</div>'+(sl.note?'<div class="bb" style="white-space:pre-wrap">'+esc(sl.note)+'</div>':'')+
       (edit?'<div class="row mt3"><button class="btn outline sm" data-act="sl-clear" data-num="'+esc(num)+'">Rouvrir la séance</button></div>':'')+'</div>'}
@@ -1353,7 +1407,7 @@ function renderBlockDialog(){
   var d=ui.blockDlg;if(!d)return;var k=d.kind;var editing=!!d.id;var nd=dlgNeeds(d);
   var mb=Math.round(MAX_FILE/1048576*10)/10;var course=getCourse(d.code)||{};var seances=course.seances||[];
   var opt=function(list,cur){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(cur===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')};
-  var lblUrl=k==='devoir'?(d.fmt==='formulaire'?'Lien du formulaire (Google Forms, Microsoft Forms…)':d.fmt==='video'?'Lien de la vidéo (YouTube…)':'Adresse du lien'):
+  var lblUrl=k==='devoir'?(d.fmt==='combine'?'Liens joints au devoir':d.fmt==='formulaire'?'Lien du formulaire (Google Forms, Microsoft Forms…)':d.fmt==='video'?'Lien de la vidéo (YouTube…)':'Adresse du lien'):
     k==='video'?'Lien de la vidéo (YouTube…)':k==='live'?'Lien de la salle (Zoom, Meet, Teams, Jitsi…)':
     k==='whatsapp'?(d.fmt==='chat'?'Lien du groupe WhatsApp (vide = groupe du cours)':"Lien de l'appel WhatsApp (WhatsApp › Appels › Créer un lien d'appel)"):'Adresse du lien';
   var h='<div class="overlay" data-act="dlg-overlay"><div class="modal wide" role="dialog"><button class="x" data-act="dlg-close" aria-label="Fermer">×</button><h3>'+(editing?'Modifier le contenu':k==='devoir'?'Publier un devoir':k==='whatsapp'?'Planifier une rencontre WhatsApp':'Ajouter du contenu')+'</h3><div class="stack4">'+
@@ -1362,9 +1416,9 @@ function renderBlockDialog(){
    '<div class="field"><label class="lbl">'+(k==='texte'?'Titre (facultatif)':k==='image'?'Légende (facultatif)':'Titre')+'</label><input class="input" data-b="title" value="'+esc(d.title)+'"></div>';
   if(k==='texte')h+='<div class="field"><label class="lbl">Texte</label><textarea class="textarea" rows="7" data-b="body" placeholder="Saisissez le contenu de la séance…">'+esc(d.body)+'</textarea></div>';
   if(k==='devoir')h+='<div class="field"><label class="lbl">Consignes</label><textarea class="textarea" rows="5" data-b="body" placeholder="Décrivez le travail à rendre, les critères, le format attendu…">'+esc(d.body)+'</textarea></div>'+
-    '<div class="field"><label class="lbl">Support joint au devoir</label><select class="select" data-b="fmt">'+opt(DEVOIR_FMT,d.fmt)+'</select></div>';
+    '<div class="field"><label class="lbl">Format du devoir</label><select class="select" data-b="fmt">'+opt(DEVOIR_FMT,d.fmt)+'</select></div>';
   if(k==='whatsapp')h+='<div class="field"><label class="lbl">Type de rencontre</label><select class="select" data-b="fmt">'+opt(WA_TYPES,d.fmt)+'</select></div>';
-  if(nd.url)h+='<div class="field"><label class="lbl">'+lblUrl+'</label><input class="input" data-b="url" placeholder="https://" value="'+esc(d.url)+'">'+
+  if(nd.url)h+='<div class="field"><label class="lbl">'+lblUrl+'</label>'+(k==='devoir'&&d.fmt==='combine'?'<textarea class="textarea" rows="3" data-b="url" placeholder="https://… (un lien par ligne)">'+esc(d.url)+'</textarea><span class="hint">Facultatif. Un lien par ligne : vidéo YouTube (affichée dans la page), formulaire en ligne, site web…</span>':'<input class="input" data-b="url" placeholder="https://" value="'+esc(d.url)+'">')+
     (k==='live'?'<button type="button" class="btn outline sm" data-act="jitsi-gen" style="justify-self:start">'+ic('video')+' Générer une salle Jitsi gratuite</button>':'')+
     (k==='whatsapp'&&waUrl(course.whatsapp_url)?'<button type="button" class="btn outline sm" data-act="wa-fill" style="justify-self:start">'+ic('wa')+' Utiliser le groupe WhatsApp du cours</button>':'')+'</div>';
   if(k==='live'||k==='whatsapp')h+='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"><div class="field"><label class="lbl">Date et heure de début</label><input class="input" type="datetime-local" data-b="starts_at_local" value="'+esc(d.starts_at_local)+'"></div><div class="field"><label class="lbl">Durée (minutes)</label><input class="input" type="number" min="5" step="5" data-b="duration_min" value="'+esc(d.duration_min)+'"></div></div>';
@@ -1376,12 +1430,14 @@ function renderBlockDialog(){
   document.getElementById('modal-root').innerHTML=h}
 async function saveBlockDialog(){
   var d=ui.blockDlg;var k=d.kind;var title=d.title.trim(),body=d.body.trim(),url=safeUrl(d.url);var nd=dlgNeeds(d);var course=getCourse(d.code)||{};
+  var isCombine=k==='devoir'&&d.fmt==='combine';var links=[];
+  if(isCombine){links=linksOf(d.url);for(var li=0;li<links.length;li++){if(!safeUrl(links[li]))return toast('Lien invalide : « '+links[li]+' ». Un lien par ligne, commençant par https://','ko');links[li]=safeUrl(links[li])}}
   if(k==='texte'&&!body)return toast('Saisissez le texte.','ko');
   if(k==='lien'&&!url)return toast('Entrez une adresse de lien valide (https://…).','ko');
   if(k==='video'&&!url)return toast('Entrez le lien de la vidéo.','ko');
   if(k==='devoir'){if(!title)return toast('Donnez un titre au devoir.','ko');
     if(d.fmt==='consignes'&&!body)return toast('Rédigez les consignes du devoir.','ko');
-    if(nd.url&&!url)return toast('Ajoutez le lien (adresse https:// valide) pour ce type de support.','ko');
+    if(nd.url&&!isCombine&&!url)return toast('Ajoutez le lien (adresse https:// valide) pour ce type de support.','ko');
     if(!nd.url&&d.url.trim()&&false)return}
   var startsAt=null,wl='';
   if(k==='live'){if(!title)return toast('Donnez un titre au cours en direct.','ko');if(!url)return toast('Ajoutez le lien de la salle (ou générez une salle Jitsi).','ko');
@@ -1392,7 +1448,8 @@ async function saveBlockDialog(){
     wl=waUrl(d.url);if(d.url.trim()&&!wl)return toast('Lien WhatsApp invalide : il doit commencer par https://chat.whatsapp.com/, https://call.whatsapp.com/ ou https://wa.me/.','ko');
     if(!wl&&!(d.fmt==='chat'&&waUrl(course.whatsapp_url)))return toast(d.fmt==='chat'?"Ajoutez le lien du groupe WhatsApp (ou reliez d'abord un groupe au cours).":"Ajoutez le lien de l'appel WhatsApp (WhatsApp › Appels › Créer un lien d'appel).",'ko')}
   var multi=isMultiFile(d);var nf=d.newFiles||[];var keepCount=multi?(d.keepIdx||[]).length:(nf.length?0:(d.keepIdx||[]).length);
-  if(nd.file&&nf.length+keepCount===0)return toast(multi?'Ajoutez au moins un document.':'Choisissez un fichier.','ko');
+  if(nd.file&&!isCombine&&nf.length+keepCount===0)return toast(multi?'Ajoutez au moins un document.':'Choisissez un fichier.','ko');
+  if(isCombine&&!body&&!links.length&&nf.length+keepCount===0)return toast('Ajoutez au moins un élément : consignes, lien ou document.','ko');
   var want=k==='devoir'?d.fmt:k;
   for(var fi=0;fi<nf.length;fi++){var f0=nf[fi];
     if(f0.size>MAX_FILE)return toast('« '+f0.name+' » est trop volumineux (max '+Math.round(MAX_FILE/1048576*10)/10+' Mo).','ko');
@@ -1404,7 +1461,7 @@ async function saveBlockDialog(){
   var dueVal=k==='devoir'?(fromLocalInput(d.due_local)||(d.due||'').trim()):'';
   var btn=document.getElementById('blk-save');if(btn){btn.disabled=true;btn.textContent='Enregistrement…'}
   try{
-    await S.saveBlock({id:d.id,course_code:d.code,seance_num:d.num,kind:k,title:title,body:body,url:k==='whatsapp'?wl:(nd.url?(url||''):''),due:dueVal,position:pos,hasFileKind:nd.file,multi:multi,keepIdx:d.keepIdx,prev_files:d.prev_files,hasFilesCol:d.hasFilesCol,fmt:(k==='devoir'||k==='whatsapp')?d.fmt:'',
+    await S.saveBlock({id:d.id,course_code:d.code,seance_num:d.num,kind:k,title:title,body:body,url:k==='whatsapp'?wl:(nd.url?(isCombine?links.join('\n'):(url||'')):''),due:dueVal,position:pos,hasFileKind:nd.file,multi:multi,keepIdx:d.keepIdx,prev_files:d.prev_files,hasFilesCol:d.hasFilesCol,fmt:(k==='devoir'||k==='whatsapp')?d.fmt:'',
       starts_at:startsAt,duration_min:(k==='live'||k==='whatsapp')?(parseInt(d.duration_min,10)||60):null,replay_url:k==='live'?(safeUrl(d.replay_url)||''):''},nf);
     toast(d.id?'Contenu mis à jour':k==='devoir'?'Devoir publié':'Contenu ajouté','ok');ui.open[d.code+'|'+d.num]=true;
   }catch(e){if(btn){btn.disabled=false;btn.textContent=d.id?'Enregistrer':'Ajouter'}return toast(e.message,'ko')}
@@ -1459,6 +1516,7 @@ async function render(){
     if(r.name==='course'){
       var res=await Promise.all([S.blocks(r.code),S.progress(r.code),S.subs(r.code),S.forum(r.code),S.messages(r.code).then(function(x){return {list:x}},function(e){return {list:[],err:e.message}})]);
       ctx.blocks=res[0];ctx.completed=res[1];ctx.subs=res[2];ctx.posts=res[3];ctx.cmsgs=res[4].list;ctx.cmsgErr=res[4].err;ctx.urls=await S.fileUrls(ctx.blocks);try{ctx.slog=await S.seanceLog(r.code)}catch(e){ctx.slog=[];ctx.slogErr=e.message}
+      try{ctx.qa=await S.qa(r.code)}catch(e){ctx.qa={qs:[],as:[]};ctx.qaErr=e.message}
     }
     if(r.name==='admin'){ctx.profiles=await S.profiles();ctx.invites=await S.invites()}
     if(r.name==='dash'){ctx.live=await S.upcomingLive(user.role==='admin'?null:(user.course_codes||[]));try{ctx.msgs=await S.messages()}catch(e){ctx.msgs=[]}}
@@ -1517,7 +1575,7 @@ document.addEventListener('click',function(e){
      document.querySelectorAll('.tabbtn').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===ui.tab)});
      document.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-pane')!==ui.tab});break;
    case 'acc':var item=el.closest('.acc-item');item.classList.toggle('open');ui.open[item.getAttribute('data-key')]=item.classList.contains('open');break;
-   case 'form-toggle':var box=el.closest('.blk').querySelector('.formbox');
+   case 'form-toggle':var nx=el.parentNode.nextElementSibling;var box=(nx&&nx.classList&&nx.classList.contains('formbox'))?nx:el.closest('.blk').querySelector('.formbox');
      if(box.firstChild){box.innerHTML='';el.textContent=el.getAttribute('data-label')||'Afficher dans la page'}
      else{var lv=el.getAttribute('data-live')==='1';box.innerHTML='<iframe class="formframe" title="'+(lv?'Classe virtuelle':'Formulaire')+'"'+(lv?' allow="camera; microphone; fullscreen; display-capture; autoplay"':' loading="lazy"')+'></iframe>';box.firstChild.src=el.getAttribute('data-src');el.textContent=lv?'Quitter la salle (dans la page)':'Masquer le formulaire'}break;
    case 'edit-start':ui.draft=getCourse(r.code);ui.editing=true;render();break;
@@ -1547,6 +1605,14 @@ document.addEventListener('click',function(e){
      await S.grade(sub.id,g,fb);toast('Note enregistrée','ok');render();break;
    case 'forum-post':await postForum(el.getAttribute('data-num'));break;
    case 'print':window.print();break;
+   case 'q-rec':await qRecToggle(el.getAttribute('data-key'));break;
+   case 'q-audio-rm':var dk=qd(el.getAttribute('data-key'));dk.audio=null;dk.audioUrl='';refreshComposer(el.getAttribute('data-key'));break;
+   case 'q-file-rm':qd(el.getAttribute('data-key')).files.splice(parseInt(el.getAttribute('data-i'),10),1);refreshComposer(el.getAttribute('data-key'));break;
+   case 'q-send':await qSend(el.getAttribute('data-key'));break;
+   case 'a-send':await aSend(el.getAttribute('data-key'));break;
+   case 'a-open':ui.aOpen=ui.aOpen||{};ui.aOpen[el.getAttribute('data-id')]=!ui.aOpen[el.getAttribute('data-id')];render();break;
+   case 'q-del':if(!confirm('Supprimer cette question et ses réponses ?'))return;{var qq=((ui.ctx.qa||{}).qs||[]).find(function(x){return x.id===el.getAttribute('data-id')});if(qq){await S.delQuestion(qq,((ui.ctx.qa||{}).as||[]).filter(function(a){return a.question_id===qq.id}));toast('Question supprimée','ok');render()}}break;
+   case 'a-del':if(!confirm('Supprimer cette réponse ?'))return;{var aa=((ui.ctx.qa||{}).as||[]).find(function(x){return x.id===el.getAttribute('data-id')});if(aa){await S.delAnswer(aa);toast('Réponse supprimée','ok');render()}}break;
    case 'sl-save':await slSave(r.code,el.getAttribute('data-num'));break;
    case 'sl-clear':if(!confirm('Rouvrir cette séance (retirer la mention « terminée ») ?'))return;await S.clearSL(r.code,el.getAttribute('data-num'));toast('Séance rouverte','ok');render();break;
    case 'eval-add':await evalAdd(r.code);break;
@@ -1600,6 +1666,58 @@ async function emailTeachers(rid,code,subject,body,user){
   try{await S.sendEmail({to:emails,subject:subject,text:text,from_name:user.name||'Administration',reply_to:user.email});return {ok:true,msg:'Courriel envoyé à '+emails.length+' enseignant'+(emails.length>1?'s':'')+'.'}}
   catch(e){var a=document.createElement('a');var tx=text.length>1400?text.slice(0,1400)+'…':text;a.href='mailto:?bcc='+emails.map(encodeURIComponent).join(',')+'&subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(tx);document.body.appendChild(a);a.click();a.remove();
     return {ok:false,msg:(e.message==='nomail'?'Envoi automatique indisponible en mode démonstration':'Envoi automatique impossible ('+e.message+')')+' : un brouillon avec les '+emails.length+' adresse'+(emails.length>1?'s':'')+' en copie cachée s’ouvre dans votre messagerie.'}}}
+
+/* ================= Questions à l'enseignant.e ================= */
+function qKey(code,num){return 'q:'+code+'|'+num}
+function qd(key){ui.qDraft=ui.qDraft||{};return ui.qDraft[key]=ui.qDraft[key]||{text:'',links:'',priv:false,audio:null,audioUrl:'',files:[]}}
+function qCompHTML(key,kind){var d=qd(key);var rec=ui.rec&&ui.rec.key===key;var isA=kind==='a';
+  var h='<div class="card box20 qcomp" data-qkey="'+esc(key)+'"><div class="stack4">'+
+   '<div class="field"><label class="lbl">'+(isA?'Réponse écrite (facultatif)':'Votre question')+'</label><textarea class="textarea" rows="'+(isA?3:3)+'" data-qd="text" data-qk="'+esc(key)+'" placeholder="'+(isA?'Écrivez votre réponse…':'Écrivez votre question…')+'">'+esc(d.text)+'</textarea></div>';
+  if(isA)h+='<div class="field"><label class="lbl">Liens (facultatif, un par ligne)</label><textarea class="textarea" rows="2" data-qd="links" data-qk="'+esc(key)+'" placeholder="https://…">'+esc(d.links)+'</textarea></div>';
+  h+='<div class="field"><label class="lbl">'+ic('phone','s35')+' Message vocal</label><div class="row" style="align-items:center;gap:10px">'+
+   '<button type="button" class="btn '+(rec?'':'outline')+' sm" data-act="q-rec" data-key="'+esc(key)+'"'+(rec?' style="background:var(--destructive);color:#fff"':'')+'>'+(rec?'■ Arrêter l’enregistrement':'● Enregistrer un message vocal')+'</button>'+(rec?'<span class="hint">Enregistrement en cours… (3 min maximum)</span>':'')+'</div>'+
+   (d.audio&&d.audioUrl?'<div class="row" style="align-items:center;gap:8px;margin-top:8px;flex-wrap:nowrap"><audio controls src="'+esc(d.audioUrl)+'" style="flex:1;min-width:0"></audio><button type="button" class="btn ghost icon" data-act="q-audio-rm" data-key="'+esc(key)+'" aria-label="Retirer l’audio">×</button></div><span class="hint">'+esc(d.audio.name)+'</span>':'')+
+   (isA?'':'<input class="input" style="height:auto;padding:6px;margin-top:8px" type="file" accept="audio/*" data-qaudio data-qk="'+esc(key)+'"><span class="hint">Ou joignez un fichier audio existant.</span>')+'</div>';
+  if(isA){h+='<div class="field"><label class="lbl">Images, audios, documents (facultatif)</label>'+(d.files.length?'<ul class="flist">'+d.files.map(function(f,i){return '<li>'+ic('file','s35')+'<span class="fn">'+esc(f.name)+'</span><button type="button" class="btn ghost icon" data-act="q-file-rm" data-key="'+esc(key)+'" data-i="'+i+'" aria-label="Retirer">×</button></li>'}).join('')+'</ul>':'')+
+     '<input class="input" style="height:auto;padding:6px" type="file" multiple data-qfiles data-qk="'+esc(key)+'"><span class="hint">Sélectionnez plusieurs fichiers à la fois ou rouvrez le sélecteur pour en ajouter. Max '+Math.round(MAX_FILE/1048576*10)/10+' Mo par fichier.</span></div>'}
+  else h+='<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-qd="priv" data-qk="'+esc(key)+'"'+(d.priv?' checked':'')+'><span class="sm">Question privée : visible seulement par l’enseignant.e</span></label>';
+  h+='<div><button class="btn" data-act="'+(isA?'a-send':'q-send')+'" data-key="'+esc(key)+'">'+ic('send')+' '+(isA?'Publier la réponse':'Envoyer ma question')+'</button></div></div></div>';
+  return h}
+function refreshComposer(key){var el=document.querySelector('[data-qkey="'+key.replace(/"/g,'\\"')+'"]');if(!el)return;var t=document.createElement('div');t.innerHTML=qCompHTML(key,key.charAt(0)==='a'?'a':'q');el.replaceWith(t.firstChild)}
+function qItemHTML(x,answers,user,edit){var mine=x.user_id===user.id;var open=(ui.aOpen||{})[x.id];
+  var h='<div class="box" style="border-left:4px solid '+(answers.length?'var(--sage)':'var(--ochre)')+'"><div class="sp" style="align-items:flex-start"><div><div class="row" style="align-items:center;gap:8px"><span class="sm" style="font-weight:600">'+esc(x.author_name)+'</span><span class="xs muted">'+esc(fmtDate(x.created_at))+'</span>'+(x.priv?'<span class="tag">Privée</span>':'')+'<span class="tag '+(answers.length?'now':'soon')+'">'+(answers.length?'Répondu':'En attente de réponse')+'</span></div></div>'+
+   ((edit||mine)?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="q-del" data-id="'+esc(x.id)+'" aria-label="Supprimer la question">'+ic('trash')+'</button>':'')+'</div>'+
+   (x.text?'<p class="sm" style="margin-top:8px;white-space:pre-wrap">'+esc(x.text)+'</p>':'')+
+   (x.audio_url?'<audio controls preload="none" src="'+esc(x.audio_url)+'" style="width:100%;margin-top:8px"></audio>':(x.audio?'<p class="hint">Audio indisponible.</p>':''));
+  answers.forEach(function(a){h+='<div style="margin-top:12px;padding:12px;border-radius:10px;background:var(--muted)"><div class="sp" style="align-items:flex-start"><div class="row" style="align-items:center;gap:8px"><span class="sm" style="font-weight:600">'+esc(a.author_name)+'</span><span class="role-tag">'+esc(ROLE_LABELS[a.author_role]||a.author_role)+'</span><span class="xs muted">'+esc(fmtDate(a.created_at))+'</span></div>'+
+     (edit?'<button class="btn ghost icon" style="color:var(--destructive)" data-act="a-del" data-id="'+esc(a.id)+'" aria-label="Supprimer la réponse">'+ic('trash')+'</button>':'')+'</div>'+
+     (a.text?'<p class="sm" style="margin-top:8px;white-space:pre-wrap">'+esc(a.text)+'</p>':'')+linksOf(a.links).map(linkHTML).join('')+attachHTML(a.files||[],a.file_urls||[])+'</div>'});
+  if(edit)h+=open?'<div style="margin-top:12px">'+qCompHTML('a:'+x.id,'a')+'<button class="btn ghost sm mt3" data-act="a-open" data-id="'+esc(x.id)+'">Annuler</button></div>':'<div class="row mt3"><button class="btn outline sm" data-act="a-open" data-id="'+esc(x.id)+'">'+ic('send')+' '+(answers.length?'Ajouter une réponse':'Répondre')+'</button></div>';
+  return h+'</div>'}
+async function qRecToggle(key){
+  if(ui.rec&&ui.rec.key===key){try{ui.rec.mr.stop()}catch(e){}return}
+  if(ui.rec)return toast("Terminez d'abord l'autre enregistrement.",'ko');
+  if(!navigator.mediaDevices||!window.MediaRecorder)return toast("L'enregistrement audio n'est pas disponible sur ce navigateur : joignez un fichier audio.",'ko');
+  var st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast("Micro inaccessible : autorisez l'accès au micro dans votre navigateur.",'ko')}
+  var mr=new MediaRecorder(st);var chunks=[];
+  mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=function(){if(ui.rec)clearTimeout(ui.rec.t);st.getTracks().forEach(function(t){t.stop()});var type=mr.mimeType||'audio/webm';var ext=/mp4|aac/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm';var blob=new Blob(chunks,{type:type});var d=qd(key);
+    if(blob.size){d.audio=new File([blob],'message-vocal.'+ext,{type:type});d.audioUrl=URL.createObjectURL(blob)}ui.rec=null;refreshComposer(key)};
+  mr.start();ui.rec={key:key,mr:mr,t:setTimeout(function(){try{mr.stop()}catch(e){}},180000)};refreshComposer(key)}
+async function qSend(key){var r=route();var num=key.split('|')[1];var d=qd(key);var text=d.text.trim();
+  if(ui.rec&&ui.rec.key===key)return toast("Arrêtez d'abord l'enregistrement.",'ko');
+  if(!text&&!d.audio)return toast('Écrivez votre question ou enregistrez un message vocal.','ko');
+  if(d.audio&&d.audio.size>MAX_FILE)return toast("L'audio est trop volumineux (max "+Math.round(MAX_FILE/1048576*10)/10+' Mo).','ko');
+  try{await S.addQuestion({course_code:r.code,seance_num:num,text:text,priv:!!d.priv},d.audio||null)}catch(e){return fail(e)}
+  delete ui.qDraft[key];toast('Question envoyée','ok');render()}
+async function aSend(key){var r=route();var qid=key.slice(2);var d=qd(key);var text=d.text.trim();var links=linksOf(d.links);
+  if(ui.rec&&ui.rec.key===key)return toast("Arrêtez d'abord l'enregistrement.",'ko');
+  for(var i=0;i<links.length;i++){if(!safeUrl(links[i]))return toast('Lien invalide : « '+links[i]+' ».','ko');links[i]=safeUrl(links[i])}
+  var files=d.files.slice();if(d.audio)files.push(d.audio);
+  if(!text&&!links.length&&!files.length)return toast('Ajoutez au moins un élément : texte, lien, audio, image ou document.','ko');
+  for(var j=0;j<files.length;j++)if(files[j].size>MAX_FILE)return toast('« '+files[j].name+' » est trop volumineux (max '+Math.round(MAX_FILE/1048576*10)/10+' Mo).','ko');
+  try{await S.addAnswer({question_id:qid,course_code:r.code,text:text,links:links.join('\n')},files)}catch(e){return fail(e)}
+  delete ui.qDraft[key];ui.aOpen=ui.aOpen||{};ui.aOpen[qid]=false;toast('Réponse publiée','ok');render()}
 async function postForum(num){var r=route();var inp=document.querySelector('[data-fin="'+num+'"]');if(!inp)return;var t=inp.value.trim();if(!t)return;
   try{await S.addForum(r.code,num,t);render()}catch(e){fail(e)}}
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='forum-input'){e.preventDefault();postForum()}if(e.key==='Escape'&&(ui.dialog||ui.blockDlg||ui.courseDlg))closeDialog()});
@@ -1624,6 +1742,7 @@ document.addEventListener('input',function(e){var t=e.target;
   if(t.id==='user-search'){ui.adminQ=t.value;document.getElementById('users-table').innerHTML=usersTable();return}
   if(t.hasAttribute('data-bind')&&ui.draft){ui.draft[t.getAttribute('data-bind')]=t.value;return}
   if(t.hasAttribute('data-seance')&&ui.draft){ui.draft.seances[+t.getAttribute('data-i')][t.getAttribute('data-seance')]=t.value;return}
+  if(t.hasAttribute('data-qd')){qd(t.getAttribute('data-qk'))[t.getAttribute('data-qd')]=(t.type==='checkbox'?t.checked:t.value);return}
   if(t.hasAttribute('data-b')&&ui.blockDlg){ui.blockDlg[t.getAttribute('data-b')]=t.value;return}
   if(t.hasAttribute('data-c')&&ui.courseDlg){ui.courseDlg[t.getAttribute('data-c')]=t.value;return}
   if(t.hasAttribute('data-s')&&ui.settingsDraft){ui.settingsDraft[t.getAttribute('data-s')]=t.value;
@@ -1640,6 +1759,9 @@ document.addEventListener('change',function(e){var t=e.target;
     if(t.hasAttribute('data-b')&&ui.blockDlg){ui.blockDlg[t.getAttribute('data-b')]=t.value;if(t.getAttribute('data-b')==='fmt'){ui.blockDlg.newFiles=[];ui.blockDlg.keepIdx=[];renderBlockDialog()}return}
     if(t.hasAttribute('data-c')&&ui.courseDlg){ui.courseDlg[t.getAttribute('data-c')]=t.value;return}}
   if(t.hasAttribute('data-bkind')&&ui.blockDlg){ui.blockDlg.kind=t.value;ui.blockDlg.newFiles=[];ui.blockDlg.keepIdx=[];ui.blockDlg.fmt='';defaultFmt(ui.blockDlg);renderBlockDialog();return}
+  if(t.hasAttribute('data-qaudio')){var kq=t.getAttribute('data-qk');var fq=(t.files||[])[0];if(fq){var dq=qd(kq);dq.audio=fq;dq.audioUrl=URL.createObjectURL(fq);refreshComposer(kq)}return}
+  if(t.hasAttribute('data-qfiles')){var ka=t.getAttribute('data-qk');var da=qd(ka);da.files=da.files.concat([].slice.call(t.files||[]));refreshComposer(ka);return}
+  if(t.hasAttribute('data-qd')){qd(t.getAttribute('data-qk'))[t.getAttribute('data-qd')]=(t.type==='checkbox'?t.checked:t.value);return}
   if(t.hasAttribute('data-bfile')&&ui.blockDlg){var d0=ui.blockDlg;var fl=[].slice.call(t.files||[]);
     if(isMultiFile(d0))d0.newFiles=(d0.newFiles||[]).concat(fl);else d0.newFiles=fl.slice(0,1);
     if(!d0.title&&d0.newFiles.length===1&&!(d0.keepIdx||[]).length)d0.title=d0.newFiles[0].name.replace(/\.[^.]+$/,'');
