@@ -104,6 +104,8 @@ h2.sec{font-family:var(--font-serif);font-size:24px;font-weight:600;letter-spaci
 .obj p{font-size:14px;line-height:1.7}
 .pill{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;border:1px solid var(--border);transition:.15s}
 .pill:hover{background:var(--secondary)}
+.axgrp{margin-top:28px}
+.axh{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:16px}
 .pgtabs{display:flex;gap:8px;flex-wrap:wrap}
 .pgcard{display:flex;flex-direction:column;padding:20px;min-height:120px;text-decoration:none;color:inherit}
 .pgcard h3{font-size:20px;margin:4px 0 0}
@@ -929,6 +931,10 @@ function filteredCourses(){
     if(ui.q&&(c.title+' '+c.code+' '+(c.prof||'')).toLowerCase().indexOf(ui.q.toLowerCase())<0)return false;
     return true})}
 function gridHTML(){if(!ui.sub&&!ui.q)return '';var f=filteredCourses();
+  if(ui.sub&&f.length){var order=(DATA.axes||[]).slice();f.forEach(function(c){if(order.indexOf(c.axis)<0)order.push(c.axis)});
+    return order.map(function(a){var g=f.filter(function(c){return c.axis===a});if(!g.length)return '';
+      return '<section class="axgrp"><h3 class="axh"><span class="badge '+axisClass(a)+'">'+esc(a)+'</span><span class="xs muted">'+g.length+' cours</span></h3>'+
+       '<div class="grid g3">'+g.map(function(c){return courseCard(c,true,state.user)}).join('')+'</div></section>'}).join('')}
   return '<div class="grid g3 mt8">'+f.map(function(c){return courseCard(c,true,state.user)}).join('')+'</div>'+
    (f.length?'':'<p class="mt10 ta-c muted">Aucun cours ne correspond à votre recherche.</p>')}
 
