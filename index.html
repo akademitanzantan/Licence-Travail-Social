@@ -104,6 +104,10 @@ h2.sec{font-family:var(--font-serif);font-size:24px;font-weight:600;letter-spaci
 .obj p{font-size:14px;line-height:1.7}
 .pill{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;border:1px solid var(--border);transition:.15s}
 .pill:hover{background:var(--secondary)}
+.pgtabs{display:flex;gap:8px;flex-wrap:wrap}
+.pgcard{display:flex;flex-direction:column;padding:20px;min-height:120px;text-decoration:none;color:inherit}
+.pgcard h3{font-size:20px;margin:4px 0 0}
+.pgcard .go{margin-top:auto;padding-top:12px;font-size:14px;font-weight:500;color:var(--primary);display:inline-flex;align-items:center;gap:4px}
 .pill.on{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
 .pill.ax{padding:4px 12px;font-size:12px;font-weight:600;color:var(--muted-foreground)}
 .pill.ax.on{background:var(--ochre);color:#fff;border-color:var(--ochre)}
@@ -381,6 +385,15 @@ var ADMIN_SEED={email:'admin@makandal.local',password:'admin123',name:'Administr
 
 var DB_KEY='makandal_db_v1', SES_KEY='makandal_session_v1', THEME_KEY='makandal-theme';
 var BUCKET='course-files';
+var PAGES=[
+ {slug:'annee-1',label:'1ʳᵉ année',full:'Première année',years:['Première année']},
+ {slug:'annee-2',label:'2ᵉ année',full:'Deuxième année',years:['Deuxième année']},
+ {slug:'annee-3',label:'3ᵉ année',full:'Troisième année',years:['Troisième année']},
+ {slug:'annee-4',label:'4ᵉ année',full:'Quatrième année',years:['Quatrième année']},
+ {slug:'seminaires',label:'Séminaires',full:'Séminaires',years:['Séminaires']},
+ {slug:'optionnels',label:'Optionnels et stage',full:'Cours optionnels et stage terrain',years:['Cours optionnels','Stage terrain — 3ᵉ et 4ᵉ année']}];
+function pageOf(slug){return PAGES.filter(function(x){return x.slug===slug})[0]}
+function pageOfYear(y){return PAGES.filter(function(x){return x.years.indexOf(y)>=0})[0]}
 var YEARS=['Première année','Deuxième année','Troisième année','Quatrième année','Cours optionnels','Séminaires','Stage terrain — 3ᵉ et 4ᵉ année'];
 var ROLE_LABELS={admin:'Administrateur',enseignant:'Enseignant',etudiant:'Étudiant'};
 var KINDS=[['texte','Texte'],['lien','Lien'],['fichier','Documents (PDF, Word, PowerPoint…) : un ou plusieurs'],['image','Image'],['video','Vidéo (YouTube…)'],['devoir','Devoir (consignes, document, vidéo, audio, formulaire…)'],['live','Cours en direct (visioconférence)'],['whatsapp','Rencontre WhatsApp (discussion ou appel)']];
@@ -859,7 +872,7 @@ var S=CLOUD&&CLOUD_LIB_OK?Cloud:Local;
 
 /* ================= État ================= */
 var state={user:null,edits:{},settings:null,custom:{},ready:false};
-var ui={year:'Toutes',axis:'Tous les axes',q:'',tab:'seances',editing:false,draft:null,adminQ:'',adminRole:'tous',adminTab:'users',settingsDraft:null,courseDlg:null,dialog:null,blockDlg:null,authMode:'login',authMsg:'',open:{},ctx:{},lastRoute:''};
+var ui={sub:null,year:'Toutes',axis:'Tous les axes',q:'',tab:'seances',editing:false,draft:null,adminQ:'',adminRole:'tous',adminTab:'users',settingsDraft:null,courseDlg:null,dialog:null,blockDlg:null,authMode:'login',authMsg:'',open:{},ctx:{},lastRoute:''};
 function allCourses(){var base=DATA.courses.map(function(c){return Object.assign({},c,state.edits[c.code]||{})});
   var cu=Object.keys(state.custom||{}).map(function(k){return Object.assign({code:k,seances:[],objectifs:[]},state.custom[k],state.edits[k]||{})});return base.concat(cu)}
 function getCourse(code){var c=allCourses().find(function(x){return x.code===code});return c?clone(c):null}
@@ -874,6 +887,7 @@ function route(){var h=(location.hash||'#/').replace(/^#/,'')||'/';var p=h.split
   if(p==='/admin')return{name:'admin'};
   if(p==='/messages')return{name:'messages'};
   if(p==='/notes')return{name:'notes'};
+  var mp=p.match(/^\/programme\/(.+)$/);if(mp&&pageOf(mp[1]))return{name:'programme',code:mp[1]};
   if(p==='/rapport')return{name:'rapport'};
   var mc=p.match(/^\/classe\/(.+)$/);if(mc)return{name:'classe',code:decodeURIComponent(mc[1])};
   var mn=p.match(/^\/notes\/(.+)$/);if(mn)return{name:'carnet',code:decodeURIComponent(mn[1])};
@@ -910,11 +924,11 @@ function courseCard(c,full,user){
 
 function filteredCourses(){
   return allCourses().filter(function(c){
-    if(ui.year!=='Toutes'&&c.year!==ui.year)return false;
+    if(ui.sub){var pg=pageOf(ui.sub);if(pg&&pg.years.indexOf(c.year)<0)return false}
     if(ui.axis!=='Tous les axes'&&c.axis!==ui.axis)return false;
     if(ui.q&&(c.title+' '+c.code+' '+(c.prof||'')).toLowerCase().indexOf(ui.q.toLowerCase())<0)return false;
     return true})}
-function gridHTML(){var f=filteredCourses();
+function gridHTML(){if(!ui.sub&&!ui.q)return '';var f=filteredCourses();
   return '<div class="grid g3 mt8">'+f.map(function(c){return courseCard(c,true,state.user)}).join('')+'</div>'+
    (f.length?'':'<p class="mt10 ta-c muted">Aucun cours ne correspond à votre recherche.</p>')}
 
@@ -938,11 +952,27 @@ function viewHome(user){
   if(!user){
     h+='<div class="empty">'+ic('users','s10')+'<p>Connectez-vous pour consulter le détail des '+allCourses().length+' cours, leurs séances et ressources.</p><a class="btn mt4" href="#/login">Se connecter</a></div>';
   }else{
-    h+='<div class="row mt6">'+['Toutes'].concat(present).map(function(y){return '<button class="pill'+(ui.year===y?' on':'')+'" data-act="year" data-v="'+esc(y)+'">'+esc(y)+'</button>'}).join('')+'</div>'+
-     '<div class="row mt3">'+['Tous les axes'].concat(axes).map(function(a){return '<button class="pill ax'+(ui.axis===a?' on':'')+'" data-act="axis" data-v="'+esc(a)+'">'+esc(a)+'</button>'}).join('')+'</div>'+
+    h+='<div class="grid g3 mt6 pgcards">'+PAGES.map(function(pg){var cc=courses.filter(function(c){return pg.years.indexOf(c.year)>=0});
+      var ax={};cc.forEach(function(c){ax[c.axis]=1});var na=Object.keys(ax).length;
+      return '<a class="card pgcard" href="#/programme/'+pg.slug+'"><span class="mono xs muted">'+esc(pg.full)+'</span><h3>'+esc(pg.label)+'</h3>'+
+       '<p class="xs muted" style="margin-top:4px">'+cc.length+' cours · '+na+' axe'+(na>1?'s':'')+'</p>'+
+       '<span class="go">Ouvrir '+ic('right')+'</span></a>'}).join('')+'</div>'+
      '<div id="grid">'+gridHTML()+'</div>';
   }
   return h+'</section></div>'}
+
+function viewProgramme(user,slug){
+  var pg=pageOf(slug);var axes=DATA.axes||[];
+  if(!user)return '<div class="wrap6 py8"><a class="back" href="#/">'+ic('left')+' Retour au programme</a><div class="empty">'+ic('users','s10')+'<p>Connectez-vous pour consulter les cours de cette section.</p><a class="btn mt4" href="#/login">Se connecter</a></div></div>';
+  var all=allCourses();
+  var tabs='<nav class="pgtabs">'+PAGES.map(function(x){var n=all.filter(function(c){return x.years.indexOf(c.year)>=0}).length;
+    return '<a class="pill'+(x.slug===slug?' on':'')+'" href="#/programme/'+x.slug+'">'+esc(x.label)+' <span class="xs" style="opacity:.7">'+n+'</span></a>'}).join('')+'</nav>';
+  return '<div class="wrap py8"><a class="back" href="#/">'+ic('left')+' Retour au programme</a>'+
+   '<div class="sp" style="flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:12px"><div><span class="ochre-label">Programme de Travail social</span><h2 class="sec" style="margin-top:4px">'+esc(pg.full)+'</h2></div>'+
+   '<div class="tw"><span>'+ic('search')+'</span><input id="course-search" class="input pl" placeholder="Rechercher dans cette section…" value="'+esc(ui.q)+'"></div></div>'+
+   '<div class="mt6">'+tabs+'</div>'+
+   '<div class="row mt3">'+['Tous les axes'].concat(axes).map(function(a){return '<button class="pill ax'+(ui.axis===a?' on':'')+'" data-act="axis" data-v="'+esc(a)+'">'+esc(a)+'</button>'}).join('')+'</div>'+
+   '<div id="grid">'+gridHTML()+'</div></div>'}
 
 function viewLogin(){
   var su=ui.authMode==='signup'&&S.mode==='cloud';
@@ -1095,7 +1125,7 @@ function viewCourse(user,code,ctx){
   var completed=ctx.completed||[];
   var seances=(ui.editing?ui.draft.seances:base.seances)||[];var total=(base.seances||[]).length;
   var pct=total?Math.round(completed.length/total*100):0;
-  var h='<div class="wrap6 py8"><a class="back" href="#/">'+ic('left')+' Retour au catalogue</a><div class="card chead"><div class="top"><div class="row" style="align-items:center;gap:8px">'+
+  var h='<div class="wrap6 py8"><a class="back" href="'+(pageOfYear(base.year)?'#/programme/'+pageOfYear(base.year).slug:'#/')+'">'+ic('left')+' Retour : '+esc(pageOfYear(base.year)?pageOfYear(base.year).label:'catalogue')+'</a><div class="card chead"><div class="top"><div class="row" style="align-items:center;gap:8px">'+
    '<span class="badge l '+axisClass(base.axis)+'">'+esc(base.axis)+'</span><span class="mono xs muted">'+esc(base.code)+'</span><span class="xs muted">· '+esc(base.year)+'</span>'+modeBadge(base.mode)+'</div>';
   if(edit&&!ui.editing)h+='<div class="row"><a class="btn outline sm" href="#/notes/'+encodeURIComponent(code)+'">'+ic('book')+' Carnet de notes</a><button class="btn outline sm" data-act="edit-start">'+ic('pencil')+' Modifier la structure</button></div>';
   if(ui.editing)h+='<div class="row"><button class="btn ghost sm" data-act="edit-cancel">Annuler</button><button class="btn sm" data-act="edit-save">'+ic('save')+' Enregistrer</button></div>';
@@ -1502,7 +1532,7 @@ async function render(){
   if(!state.ready){app.innerHTML='<div class="center">Chargement…</div>';return}
   if(CLOUD&&!CLOUD_LIB_OK){app.innerHTML='<div class="center" style="padding:24px;text-align:center">La bibliothèque Supabase n\'a pas pu être chargée (connexion Internet ?). Rechargez la page.</div>';return}
   var key=r.name+(r.code||'');
-  if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.stab={};ui.lastRoute=key;sy=0;if(r.name!=='admin')ui.settingsDraft=null}
+  if(key!==ui.lastRoute){if(r.name!=='course'){ui.editing=false;ui.draft=null}ui.tab='seances';ui.stab={};ui.lastRoute=key;ui.axis='Tous les axes';ui.q='';sy=0;if(r.name!=='admin')ui.settingsDraft=null}
   if(r.name==='redirect'){location.hash=r.to;return}
   if(r.name==='login'&&user){location.hash='#/tableau-de-bord';return}
   if(['course','dash','admin','messages','notes','carnet','releve','rapport','classe'].indexOf(r.name)>=0&&!user){location.hash='#/login';return}
@@ -1541,7 +1571,9 @@ async function render(){
   }catch(e){toast(e.message||'Erreur de chargement','ko')}
   if(tk!==rtoken)return;
   ui.ctx=ctx;
+  ui.sub=r.name==='programme'?r.code:null;
   if(r.name==='home')page=viewHome(user);
+  else if(r.name==='programme')page=viewProgramme(user,r.code);
   else if(r.name==='login')page=viewLogin();
   else if(r.name==='dash')page=viewDash(user,ctx);
   else if(r.name==='admin')page=viewAdmin(ctx);
